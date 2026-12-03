@@ -1,0 +1,266 @@
+import {
+  IsBoolean,
+  IsEmail,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  Max,
+} from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { VendorBusinessType } from '../../../common/enums/vendor-business-type.enum';
+
+export class UpdateVendorDto {
+  @ApiPropertyOptional({
+    example: 'Rajesh Sharma',
+    description: 'Vendor / Contact person name',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  name?: string;
+
+  @ApiPropertyOptional({
+    example: 'Royal Palace Banquet & Events',
+    description: 'Business name',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  businessName?: string;
+
+  @ApiPropertyOptional({
+    example: 'Royal Palace Banquet & Events',
+    description: 'Business name (snake_case alias)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  business_name?: string;
+
+  @ApiPropertyOptional({
+    example: '9876543210',
+    description: 'Vendor contact phone number',
+  })
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @ApiPropertyOptional({
+    example: 'vendor@example.com',
+    description: 'Vendor email address',
+  })
+  @IsOptional()
+  @IsEmail({}, { message: 'Invalid email format' })
+  email?: string;
+
+  @ApiPropertyOptional({
+    enum: VendorBusinessType,
+    example: VendorBusinessType.HALL,
+    description: 'Vendor business type category',
+  })
+  @IsOptional()
+  @IsEnum(VendorBusinessType)
+  business_type?: VendorBusinessType;
+
+  @ApiPropertyOptional({
+    example: '123 Marine Drive, Nariman Point',
+    description: 'Full physical address',
+  })
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @ApiPropertyOptional({
+    example: 'Mumbai',
+    description: 'City',
+  })
+  @IsOptional()
+  @IsString()
+  city?: string;
+
+  @ApiPropertyOptional({
+    example: 'Maharashtra',
+    description: 'State',
+  })
+  @IsOptional()
+  @IsString()
+  state?: string;
+
+  @ApiPropertyOptional({
+    example: 50000,
+    description: 'Base / starting price (number)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Price must be a number' })
+  @Min(0, { message: 'Price cannot be negative' })
+  price?: number;
+
+  @ApiPropertyOptional({
+    example: 10,
+    description: 'Discount percentage (%)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Discount percentage must be a number' })
+  @Min(0, { message: 'Discount cannot be negative' })
+  @Max(100, { message: 'Discount cannot exceed 100%' })
+  discountPercentage?: number;
+
+  @ApiPropertyOptional({
+    example: 10,
+    description: 'Discount percentage (snake_case alias)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Discount percentage must be a number' })
+  discount_percentage?: number;
+
+  @ApiPropertyOptional({
+    example: 500,
+    description: 'Venue Capacity in number of guests (optional if type hall)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Venue capacity must be a number' })
+  @Min(0)
+  venueCapacity?: number;
+
+  @ApiPropertyOptional({
+    example: 500,
+    description: 'Venue Capacity (snake_case alias)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Venue capacity must be a number' })
+  venue_capacity?: number;
+
+  @ApiPropertyOptional({
+    example: 'Centralized AC',
+    description: 'AC Configuration (e.g. AC, Non-AC, Centralized AC - optional if type hall)',
+  })
+  @IsOptional()
+  @IsString()
+  acConfiguration?: string;
+
+  @ApiPropertyOptional({
+    example: 'Centralized AC',
+    description: 'AC Configuration (snake_case alias)',
+  })
+  @IsOptional()
+  @IsString()
+  ac_configuration?: string;
+
+  @ApiPropertyOptional({
+    example: 'Luxury banquet hall with modern interior and grand stage.',
+    description: 'Vendor service description',
+  })
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiPropertyOptional({
+    example: ['Valet Parking', 'Bridal Dressing Room', 'Power Backup', 'In-house DJ'],
+    description: 'Amenities provided (array of strings or comma-separated string)',
+  })
+  @IsOptional()
+  amenities?: any;
+
+  @ApiPropertyOptional({
+    example: ['Valet Parking', 'Bridal Dressing Room', 'Power Backup', 'In-house DJ'],
+    description: 'Amenities provided (alias)',
+  })
+  @IsOptional()
+  amenitiesProvided?: any;
+
+  @ApiPropertyOptional({
+    example: ['Valet Parking', 'Bridal Dressing Room', 'Power Backup', 'In-house DJ'],
+    description: 'Amenities provided (snake_case alias)',
+  })
+  @IsOptional()
+  amenities_provided?: any;
+
+  @ApiPropertyOptional({
+    example: ['Custom Lighting', 'Live Food Counters', 'Poolside Lawn'],
+    description: 'Special features (array of strings or comma-separated string)',
+  })
+  @IsOptional()
+  specialFeatures?: any;
+
+  @ApiPropertyOptional({
+    example: ['Custom Lighting', 'Live Food Counters', 'Poolside Lawn'],
+    description: 'Special features (snake_case alias)',
+  })
+  @IsOptional()
+  special_features?: any;
+
+  @ApiPropertyOptional({
+    example: 'https://res.cloudinary.com/demo/image/upload/id_doc.jpg',
+    description: 'ID Verification Document image URL',
+  })
+  @IsOptional()
+  @IsString()
+  idVerificationDocument?: string;
+
+  @ApiPropertyOptional({
+    example: 'https://res.cloudinary.com/demo/image/upload/id_doc.jpg',
+    description: 'ID Verification Document image URL (snake_case alias)',
+  })
+  @IsOptional()
+  @IsString()
+  id_verification_document?: string;
+
+  @ApiPropertyOptional({
+    example: 'https://res.cloudinary.com/demo/image/upload/sample.jpg',
+    description: 'Vendor profile image URL',
+  })
+  @IsOptional()
+  @IsString()
+  profileImage?: string;
+
+  @ApiPropertyOptional({
+    example: [
+      'https://res.cloudinary.com/demo/image/upload/photo1.jpg',
+      'https://res.cloudinary.com/demo/image/upload/photo2.jpg',
+    ],
+    description: 'Array of up to 8 vendor gallery image URLs',
+  })
+  @IsOptional()
+  galleryImages?: any;
+
+  @ApiPropertyOptional({
+    type: 'string',
+    format: 'binary',
+    description: 'Vendor profile/logo image file',
+  })
+  @IsOptional()
+  file?: any;
+
+  @ApiPropertyOptional({
+    type: 'string',
+    format: 'binary',
+    description: 'Vendor ID Verification Document file',
+  })
+  @IsOptional()
+  idDocument?: any;
+
+  @ApiPropertyOptional({
+    example: 'approved',
+    description: 'Vendor status: pending, approved, blocked, rejected',
+  })
+  @IsOptional()
+  @IsString()
+  status?: string;
+
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Is vendor active (Admin only)',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}
