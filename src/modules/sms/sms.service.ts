@@ -159,8 +159,11 @@ export class SmsService {
       );
       return true;
     } catch (err: any) {
+      const causeDetails = err?.cause
+        ? ` | cause: ${err.cause.code || ''} ${err.cause.message || ''}${err.cause.errors ? ` (${err.cause.errors.map((e: any) => `${e.code || ''} ${e.message || ''}`).join('; ')})` : ''}`.trim()
+        : '';
       this.logger.error(
-        `Failed to send Airtel IQ SMS to +91${cleanPhone}: ${err.message}`,
+        `Failed to send Airtel IQ SMS to +91${cleanPhone}: ${err.message}${causeDetails ? ' ' + causeDetails : ''}`,
         err.stack,
       );
       return false;
