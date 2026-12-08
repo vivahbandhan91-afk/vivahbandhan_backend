@@ -25,6 +25,8 @@ import { UserGender } from '../../common/enums/user-gender.enum';
 import { UserJwtPayload } from './strategies/user-jwt.strategy';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { SmsService } from '../sms/sms.service';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationType } from '../notification/entities/user-notification.entity';
 
 @Injectable()
 export class UserService {
@@ -36,6 +38,7 @@ export class UserService {
     private readonly jwtService: JwtService,
     private readonly cloudinaryService: CloudinaryService,
     private readonly smsService: SmsService,
+    private readonly notificationService: NotificationService,
   ) { }
 
   /**
@@ -128,19 +131,6 @@ export class UserService {
       }
     }
 
-    // Optional referral code lookup
-    let referredById: string = null;
-    if (body.referralCode) {
-      const referrer = await this.userRepository.findOne({
-        where: { referralCode: body.referralCode.trim().toUpperCase() },
-      });
-
-      if (!referrer) {
-        throw new BadRequestException('Invalid referral code');
-      }
-      referredById = referrer.userId;
-    }
-
     // Auto calculate age strictly from dateOfBirth
     if (!body.dateOfBirth) {
       throw new BadRequestException('Date of birth is required');
@@ -188,7 +178,7 @@ export class UserService {
       userId,
       age: calculatedAge,
       referralCode,
-      referredBy: referredById,
+      referredBy: null,
       relativeName,
       relation,
       livingWith: livingWithVal ? String(livingWithVal).trim() : null,
@@ -556,6 +546,25 @@ export class UserService {
     user.profile_status = profileStatus;
 
     const updated = await this.userRepository.save(user);
+
+    const statusMessage =
+      profileStatus === ProfileStatus.VERIFIED
+        ? 'Your matrimonial profile has been verified and approved by Admin.'
+        : profileStatus === ProfileStatus.BLOCKED
+        ? 'Your matrimonial profile has been blocked by Admin. Please contact support.'
+        : 'Your matrimonial profile status has been updated to unverified by Admin.';
+
+    await this.notificationService.createNotification({
+      userId: updated.userId,
+      type: NotificationType.PROFILE_STATUS_UPDATED,
+      title:
+        profileStatus === ProfileStatus.VERIFIED
+          ? 'Profile Approved by Admin'
+          : 'Profile Status Updated by Admin',
+      message: statusMessage,
+      referenceId: `profile_status_${updated.userId}_${profileStatus}`,
+      redirectUrl: '/profile',
+    });
 
     return {
       userId: updated.userId,

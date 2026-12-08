@@ -18,6 +18,8 @@ import {
   UserSubscription,
   UserSubscriptionStatus,
 } from '../user-subscription-plan/entities/user-subscription.entity';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationType } from '../notification/entities/user-notification.entity';
 
 @Injectable()
 export class UserInterestService implements OnModuleInit {
@@ -34,7 +36,17 @@ export class UserInterestService implements OnModuleInit {
     @InjectRepository(UserSubscription)
     private readonly subscriptionRepository: Repository<UserSubscription>,
     private readonly dataSource: DataSource,
+    private readonly notificationService: NotificationService,
   ) {}
+
+  private async getUserDisplayName(userId: string): Promise<string> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      select: ['userId', 'first_name', 'last_name'],
+    });
+    if (!user) return userId;
+    return `${user.first_name || ''} ${user.last_name || ''}`.trim() || userId;
+  }
 
   /**
    * Automatically ensure `user_interests` table exists on startup
@@ -223,6 +235,17 @@ export class UserInterestService implements OnModuleInit {
       reverseInterest.respondedAt = new Date();
       await this.interestRepository.save(reverseInterest);
 
+      const senderName = await this.getUserDisplayName(senderUserId);
+      await this.notificationService.createNotification({
+        userId: receiverUserId,
+        type: NotificationType.INTEREST_ACCEPTED,
+        title: 'Interest Accepted!',
+        message: `${senderName} accepted your interest request! You are now connected.`,
+        actorUserId: senderUserId,
+        referenceId: `interest_accept_${reverseInterest.id}`,
+        redirectUrl: '/interests/sent',
+      });
+
       return {
         message: 'This user had already sent you an interest! It is now accepted and you are connected.',
         isMutualMatch: true,
@@ -265,6 +288,17 @@ export class UserInterestService implements OnModuleInit {
     this.logger.log(
       `[INTEREST SENT] From: ${senderUserId} -> To: ${receiverUserId} | Plan: ${quota.planName}`,
     );
+
+    const senderName = await this.getUserDisplayName(senderUserId);
+    await this.notificationService.createNotification({
+      userId: receiverUserId,
+      type: NotificationType.INTEREST_RECEIVED,
+      title: 'New Interest Received',
+      message: `${senderName} sent you an interest request.`,
+      actorUserId: senderUserId,
+      referenceId: `interest_${interest.id}`,
+      redirectUrl: '/interests/received',
+    });
 
     const updatedQuota = await this.calculateUserQuota(senderUserId);
 
@@ -310,6 +344,17 @@ export class UserInterestService implements OnModuleInit {
     this.logger.log(
       `[INTEREST ACCEPTED] ID: ${interestId} | Sender: ${interest.senderUserId} | Receiver: ${receiverUserId}`,
     );
+
+    const receiverName = await this.getUserDisplayName(receiverUserId);
+    await this.notificationService.createNotification({
+      userId: interest.senderUserId,
+      type: NotificationType.INTEREST_ACCEPTED,
+      title: 'Interest Accepted!',
+      message: `${receiverName} accepted your interest request.`,
+      actorUserId: receiverUserId,
+      referenceId: `interest_accept_${interest.id}`,
+      redirectUrl: '/interests/sent',
+    });
 
     return {
       message: 'Interest accepted successfully! You are now connected.',

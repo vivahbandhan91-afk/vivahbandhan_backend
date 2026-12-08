@@ -17,6 +17,7 @@ import { Repository } from 'typeorm';
 import { ChatService } from './chat.service';
 import { User } from '../user/entities/user.entity';
 import { SendMessageDto } from './dto/send-message.dto';
+import { NotificationService } from '../notification/notification.service';
 
 @WebSocketGateway({
   cors: {
@@ -42,11 +43,15 @@ export class ChatGateway
   constructor(
     private readonly chatService: ChatService,
     private readonly configService: ConfigService,
+    private readonly notificationService: NotificationService,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
   ) {}
 
   afterInit(server: Server) {
+    this.notificationService.registerSocketEmitter((userId, payload) => {
+      server.to(`user_${userId}`).emit('newNotification', payload);
+    });
     this.logger.log('Chat WebSocket Gateway initialized successfully');
   }
 

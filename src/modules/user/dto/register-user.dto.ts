@@ -62,25 +62,10 @@ export class RegisterUserDto {
   @IsString()
   motherTongue?: string;
 
-  @ApiPropertyOptional({ example: 'Hindu' })
-  @IsOptional()
-  @IsString()
-  religion?: string;
-
-  @ApiPropertyOptional({ example: 'Brahmin' })
-  @IsOptional()
-  @IsString()
-  caste?: string;
-
   @ApiPropertyOptional({ example: 'Gour' })
   @IsOptional()
   @IsString()
   subCaste?: string;
-
-  @ApiPropertyOptional({ example: 'Aries / Mesha', description: 'Horoscope / Zodiac / Rashi' })
-  @IsOptional()
-  @IsString()
-  horoscope?: string;
 
   @ApiPropertyOptional({ example: ['Reading', 'Cricket'], type: [String] })
   @IsOptional()
@@ -143,11 +128,6 @@ export class RegisterUserDto {
   @IsNumber()
   annualIncome?: number;
 
-  @ApiPropertyOptional({ example: 'New Delhi' })
-  @IsOptional()
-  @IsString()
-  city?: string;
-
   @ApiPropertyOptional({ example: 'Delhi' })
   @IsOptional()
   @IsString()
@@ -187,11 +167,6 @@ export class RegisterUserDto {
   @IsOptional()
   @IsString()
   relation?: string;
-
-  @ApiPropertyOptional({ example: 'REF12345', description: 'Referral code of inviting user' })
-  @IsOptional()
-  @IsString()
-  referralCode?: string;
 
   @ApiPropertyOptional({
     example: 'With Parents',

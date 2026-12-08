@@ -5,6 +5,7 @@ import { DatabaseModule } from './database/database.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { MailModule } from './modules/mail/mail.module';
 import { SmsModule } from './modules/sms/sms.module';
+import { NotificationModule } from './modules/notification/notification.module';
 import { UserModule } from './modules/user/user.module';
 import { VendorModule } from './modules/vendor/vendor.module';
 import { VendorSubscriptionPlanModule } from './modules/vendor-subscription-plan/vendor-subscription-plan.module';
@@ -25,6 +26,7 @@ import { GeneralEnquiryModule } from './modules/general-enquiry/general-enquiry.
     DatabaseModule,
     MailModule,
     SmsModule,
+    NotificationModule,
     AdminModule,
     UserModule,
     UserInterestModule,

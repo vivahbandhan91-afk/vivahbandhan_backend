@@ -8,6 +8,9 @@ import {
   LoanEnquiry,
   LoanStatus,
 } from './entities/loan-enquiry.entity';
+import { User } from '../user/entities/user.entity';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationType } from '../notification/entities/user-notification.entity';
 import { CreateLoanEnquiryDto } from './dto/create-loan-enquiry.dto';
 import { UpdateLoanEnquiryDto } from './dto/update-loan-enquiry.dto';
 import { QueryLoanEnquiryDto } from './dto/query-loan-enquiry.dto';
@@ -17,6 +20,9 @@ export class LoanEnquiryService {
   constructor(
     @InjectRepository(LoanEnquiry)
     private readonly loanRepository: Repository<LoanEnquiry>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+    private readonly notificationService: NotificationService,
   ) {}
 
   /**
@@ -198,6 +204,37 @@ export class LoanEnquiryService {
     enquiry.status = status;
 
     await this.loanRepository.update({ id: enquiry.id }, { status });
+
+    // Notify matched user by phone (exact or last 10 digits) or email
+    const cleanPhone = enquiry.phone?.replace(/[^0-9]/g, '').slice(-10);
+    let matchedUser: User | null = null;
+
+    if (cleanPhone && cleanPhone.length === 10) {
+      matchedUser = await this.userRepository
+        .createQueryBuilder('u')
+        .where('u.phone = :rawPhone OR RIGHT(u.phone, 10) = :cleanPhone', {
+          rawPhone: enquiry.phone,
+          cleanPhone,
+        })
+        .getOne();
+    }
+
+    if (!matchedUser && enquiry.email) {
+      matchedUser = await this.userRepository.findOne({
+        where: { email: enquiry.email.toLowerCase() },
+      });
+    }
+
+    if (matchedUser) {
+      await this.notificationService.createNotification({
+        userId: matchedUser.userId,
+        type: NotificationType.LOAN_STATUS_UPDATED,
+        title: 'Bank Loan Status Updated',
+        message: `Your marriage loan enquiry (${enquiry.loanId}) status has been updated to "${status}" by Admin.`,
+        referenceId: `loan_${enquiry.loanId}_${status}`,
+        redirectUrl: '/loan',
+      });
+    }
 
     return this.formatEnquiry(enquiry);
   }

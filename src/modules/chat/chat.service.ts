@@ -10,6 +10,8 @@ import { Repository, In } from 'typeorm';
 import { ChatMessage, ChatMessageType } from './entities/chat-message.entity';
 import { User } from '../user/entities/user.entity';
 import { UserSubscriptionPlanService } from '../user-subscription-plan/user-subscription-plan.service';
+import { NotificationService } from '../notification/notification.service';
+import { NotificationType } from '../notification/entities/user-notification.entity';
 import { SendMessageDto } from './dto/send-message.dto';
 import { ChatHistoryQueryDto } from './dto/chat-history-query.dto';
 
@@ -23,6 +25,7 @@ export class ChatService {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
     private readonly subscriptionPlanService: UserSubscriptionPlanService,
+    private readonly notificationService: NotificationService,
   ) {}
 
   /**
@@ -91,6 +94,29 @@ export class ChatService {
     this.logger.log(
       `[CHAT MESSAGE] From: ${senderUserId} -> To: ${toUserId} | ID: ${savedMessage.id} | Plan: ${freshQuota.planName} | Remaining: ${freshQuota.remaining}`,
     );
+
+    // Trigger incoming notification for message recipient
+    const sender = await this.userRepository.findOne({
+      where: { userId: senderUserId },
+      select: ['userId', 'first_name', 'last_name'],
+    });
+    const senderName = sender
+      ? `${sender.first_name || ''} ${sender.last_name || ''}`.trim() || senderUserId
+      : senderUserId;
+    const preview =
+      messageText.length > 100
+        ? `${messageText.slice(0, 97)}...`
+        : messageText;
+
+    await this.notificationService.createNotification({
+      userId: toUserId,
+      type: NotificationType.NEW_MESSAGE,
+      title: `New Message from ${senderName}`,
+      message: preview,
+      actorUserId: senderUserId,
+      referenceId: `chat_${savedMessage.id}`,
+      redirectUrl: `/chat/${senderUserId}`,
+    });
 
     return {
       message: savedMessage,
