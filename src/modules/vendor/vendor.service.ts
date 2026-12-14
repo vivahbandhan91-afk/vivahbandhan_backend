@@ -450,22 +450,12 @@ export class VendorService implements OnModuleInit {
    * Change Password (Authenticated Vendor)
    */
   async changePassword(vendorId: string, dto: ChangeVendorPasswordDto) {
-    const currentPass = dto.currentPassword || dto.oldPassword;
-    if (!currentPass) {
-      throw new BadRequestException('Please provide currentPassword or oldPassword');
-    }
-
     const vendor = await this.vendorRepository.findOne({
       where: { vendorId },
     });
 
     if (!vendor) {
       throw new NotFoundException('Vendor not found');
-    }
-
-    const isMatch = await bcrypt.compare(currentPass, vendor.password);
-    if (!isMatch) {
-      throw new BadRequestException('Current password incorrect');
     }
 
     vendor.password = await bcrypt.hash(dto.newPassword, 10);
