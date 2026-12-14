@@ -385,22 +385,12 @@ export class UserService {
    * Change user password
    */
   async changePassword(userId: string, dto: ChangeUserPasswordDto) {
-    const currentPass = dto.currentPassword || dto.oldPassword;
-    if (!currentPass) {
-      throw new BadRequestException('Please provide currentPassword or oldPassword');
-    }
-
     const user = await this.userRepository.findOne({
       where: { userId },
     });
 
     if (!user) {
       throw new NotFoundException('User not found');
-    }
-
-    const isMatch = await bcrypt.compare(currentPass, user.password);
-    if (!isMatch) {
-      throw new BadRequestException('Current password incorrect');
     }
 
     user.password = await bcrypt.hash(dto.newPassword, 10);
