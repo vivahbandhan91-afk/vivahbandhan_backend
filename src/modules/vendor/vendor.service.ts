@@ -9,12 +9,16 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Like, Repository, DataSource } from 'typeorm';
+import { In, Like, Repository, DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { Vendor } from './entities/vendor.entity';
 import { VendorRating } from './entities/vendor-rating.entity';
 import { User } from '../user/entities/user.entity';
+import {
+  VendorSubscription,
+  VendorSubscriptionStatus,
+} from '../vendor-subscription-plan/entities/vendor-subscription.entity';
 import { RegisterVendorDto } from './dto/register-vendor.dto';
 import { LoginVendorDto } from './dto/login-vendor.dto';
 import { LoginVendorOtpDto } from './dto/login-vendor-otp.dto';
@@ -45,6 +49,8 @@ export class VendorService implements OnModuleInit {
     private readonly ratingRepository: Repository<VendorRating>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    @InjectRepository(VendorSubscription)
+    private readonly subscriptionRepository: Repository<VendorSubscription>,
     private readonly jwtService: JwtService,
     private readonly cloudinaryService: CloudinaryService,
     private readonly smsService: SmsService,
@@ -103,6 +109,68 @@ export class VendorService implements OnModuleInit {
       ...safeVendor
     } = vendor;
     return safeVendor;
+  }
+
+  /**
+   * Helper: Batch-fetch currently active (non-expired) subscription per vendorId
+   */
+  private async getActiveSubscriptionMap(
+    vendorIds: string[],
+  ): Promise<Map<string, VendorSubscription>> {
+    const map = new Map<string, VendorSubscription>();
+    if (!vendorIds || vendorIds.length === 0) {
+      return map;
+    }
+
+    const subs = await this.subscriptionRepository.find({
+      where: {
+        vendorId: In(vendorIds),
+        status: VendorSubscriptionStatus.ACTIVE,
+      },
+      order: { createdAt: 'DESC' },
+    });
+
+    const now = new Date();
+    for (const sub of subs) {
+      if (map.has(sub.vendorId)) continue;
+      if (sub.expiryDate && now > new Date(sub.expiryDate)) continue;
+      map.set(sub.vendorId, sub);
+    }
+
+    return map;
+  }
+
+  /**
+   * Helper: Attach subscription plan fields to a sanitized vendor payload
+   */
+  private attachVendorSubscription(
+    safeVendor: Partial<Vendor>,
+    activeSub?: VendorSubscription,
+  ) {
+    return {
+      ...safeVendor,
+      subscriptionPlan: activeSub ? activeSub.planName : 'Basic Plan',
+      isSubscribed: Boolean(
+        activeSub && activeSub.planName.toLowerCase() !== 'basic plan',
+      ),
+      subscription: activeSub
+        ? {
+            id: activeSub.id,
+            planId: activeSub.planId,
+            planName: activeSub.planName,
+            status: activeSub.status,
+            paymentStatus: activeSub.paymentStatus,
+            amountPaid: activeSub.amountPaid,
+            startDate: activeSub.startDate,
+            expiryDate: activeSub.expiryDate,
+            durationDays: activeSub.durationDays,
+            verifiedTag: activeSub.verifiedTag,
+            elevatedVisibility: activeSub.elevatedVisibility,
+            receiveDirectEnquiries: activeSub.receiveDirectEnquiries,
+            offersAndAds: activeSub.offersAndAds,
+          }
+        : null,
+    };
   }
 
   /**
@@ -420,7 +488,11 @@ export class VendorService implements OnModuleInit {
       throw new NotFoundException('Vendor profile not found');
     }
 
-    return this.sanitizeVendor(vendor);
+    const subMap = await this.getActiveSubscriptionMap([vendor.vendorId]);
+    return this.attachVendorSubscription(
+      this.sanitizeVendor(vendor),
+      subMap.get(vendor.vendorId),
+    );
   }
 
   /**
@@ -796,10 +868,18 @@ export class VendorService implements OnModuleInit {
 
     if (!page || !limit) {
       const vendors = await queryBuilder.getMany();
+      const subMap = await this.getActiveSubscriptionMap(
+        vendors.map((v) => v.vendorId),
+      );
       return {
         total: vendors.length,
         count: vendors.length,
-        vendors: vendors.map((v) => this.sanitizeVendor(v)),
+        vendors: vendors.map((v) =>
+          this.attachVendorSubscription(
+            this.sanitizeVendor(v),
+            subMap.get(v.vendorId),
+          ),
+        ),
       };
     }
 
@@ -812,12 +892,21 @@ export class VendorService implements OnModuleInit {
       .take(limitNumber)
       .getManyAndCount();
 
+    const subMap = await this.getActiveSubscriptionMap(
+      vendors.map((v) => v.vendorId),
+    );
+
     return {
       total,
       page: pageNumber,
       limit: limitNumber,
       totalPages: Math.ceil(total / limitNumber),
-      vendors: vendors.map((v) => this.sanitizeVendor(v)),
+      vendors: vendors.map((v) =>
+        this.attachVendorSubscription(
+          this.sanitizeVendor(v),
+          subMap.get(v.vendorId),
+        ),
+      ),
     };
   }
 
@@ -846,7 +935,11 @@ export class VendorService implements OnModuleInit {
       throw new NotFoundException('Vendor not found');
     }
 
-    return this.sanitizeVendor(vendor);
+    const subMap = await this.getActiveSubscriptionMap([vendor.vendorId]);
+    return this.attachVendorSubscription(
+      this.sanitizeVendor(vendor),
+      subMap.get(vendor.vendorId),
+    );
   }
 
   /**

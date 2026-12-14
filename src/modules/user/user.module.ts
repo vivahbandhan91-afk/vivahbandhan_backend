@@ -4,6 +4,8 @@ import { PassportModule } from '@nestjs/passport';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { User } from './entities/user.entity';
+import { UserContactView } from '../user-subscription-plan/entities/user-contact-view.entity';
+import { UserSubscription } from '../user-subscription-plan/entities/user-subscription.entity';
 import { UserService } from './user.service';
 import { UserController } from './user.controller';
 import { UserJwtStrategy } from './strategies/user-jwt.strategy';
@@ -17,7 +19,7 @@ import { SmsModule } from '../sms/sms.module';
     ConfigModule,
     CloudinaryModule,
     SmsModule,
-    TypeOrmModule.forFeature([User]),
+    TypeOrmModule.forFeature([User, UserContactView, UserSubscription]),
     PassportModule.register({ defaultStrategy: 'user-jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

@@ -39,6 +39,7 @@ export class GeneralEnquiryService implements OnModuleInit {
           id INT AUTO_INCREMENT PRIMARY KEY,
           enquiryId VARCHAR(50) NOT NULL UNIQUE,
           name VARCHAR(100) NOT NULL,
+          role VARCHAR(50) NULL,
           phone VARCHAR(20) NOT NULL,
           email VARCHAR(150) NULL,
           message TEXT NOT NULL,
@@ -52,6 +53,15 @@ export class GeneralEnquiryService implements OnModuleInit {
           INDEX idx_gen_enq_email (email)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
+      const roleCols = await this.dataSource.query(
+        `SHOW COLUMNS FROM general_enquiries LIKE 'role'`,
+      );
+      if (!roleCols || roleCols.length === 0) {
+        await this.dataSource.query(
+          `ALTER TABLE general_enquiries ADD COLUMN role VARCHAR(50) NULL AFTER name`,
+        );
+        this.logger.log('Added missing `role` column to `general_enquiries`.');
+      }
       this.logger.log('general_enquiries table verified/created successfully.');
     } catch (err: any) {
       this.logger.warn(`Auto-healing general_enquiries notice: ${err.message}`);
@@ -73,6 +83,7 @@ export class GeneralEnquiryService implements OnModuleInit {
     const enquiry = this.enquiryRepository.create({
       enquiryId,
       name: dto.name.trim(),
+      role: dto.role?.trim() || undefined,
       phone: dto.phone.trim(),
       email: dto.email?.trim() || undefined,
       message: rawMessage,

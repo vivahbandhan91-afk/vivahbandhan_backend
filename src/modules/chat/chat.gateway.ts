@@ -18,10 +18,11 @@ import { ChatService } from './chat.service';
 import { User } from '../user/entities/user.entity';
 import { SendMessageDto } from './dto/send-message.dto';
 import { NotificationService } from '../notification/notification.service';
+import { corsOriginValidator } from '../../common/utils/cors.util';
 
 @WebSocketGateway({
   cors: {
-    origin: '*',
+    origin: corsOriginValidator,
     methods: ['GET', 'POST'],
     credentials: true,
   },

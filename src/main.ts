@@ -6,6 +6,7 @@ import * as dns from 'dns';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { TransformResponseInterceptor } from './common/interceptors/transform-response.interceptor';
+import { corsOriginValidator } from './common/utils/cors.util';
 
 // Force IPv4 first to prevent IPv6 ENETUNREACH errors on Render/Docker environments
 if (dns.setDefaultResultOrder) {
@@ -20,10 +21,11 @@ async function bootstrap() {
   const port = configService.get<number>('port', 3000);
   const apiPrefix = configService.get<string>('apiPrefix', 'api');
 
-  // Enable CORS
+  // Enable CORS with strict origin allowlist
   app.enableCors({
-    origin: true,
+    origin: corsOriginValidator,
     credentials: true,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
   });
 
   // Global API prefix

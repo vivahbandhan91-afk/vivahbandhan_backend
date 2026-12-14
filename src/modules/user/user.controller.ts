@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Query,
+  Req,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -95,8 +96,11 @@ export class UserController {
   @Get('get/:id')
   @ApiOperation({ summary: 'Get user profile by ID or userId (Admin & User accessible)' })
   @ApiResponse({ status: 200, description: 'User retrieved successfully' })
-  getProfile(@Param('id') id: string) {
-    return this.userService.getProfile(id);
+  getProfile(@Param('id') id: string, @Req() req: any) {
+    return this.userService.getProfile(id, {
+      actorType: req.authActorType,
+      userId: req.user?.userId,
+    });
   }
 
   @UseGuards(UserJwtAuthGuard)
@@ -120,8 +124,11 @@ export class UserController {
   @Get('getAll')
   @ApiOperation({ summary: 'Get all active users with pagination (Admin & User accessible)' })
   @ApiResponse({ status: 200, description: 'Users retrieved successfully' })
-  getUsers(@Query() query: UserQueryDto) {
-    return this.userService.getUsers(query);
+  getUsers(@Query() query: UserQueryDto, @Req() req: any) {
+    return this.userService.getUsers(query, {
+      actorType: req.authActorType,
+      userId: req.user?.userId,
+    });
   }
 
   // ---------------- 1. MALE / GROOMS ONLY PROFILES API ---------------- //

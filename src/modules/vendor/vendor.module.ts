@@ -6,6 +6,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Vendor } from './entities/vendor.entity';
 import { VendorRating } from './entities/vendor-rating.entity';
 import { User } from '../user/entities/user.entity';
+import { VendorSubscription } from '../vendor-subscription-plan/entities/vendor-subscription.entity';
 import { VendorService } from './vendor.service';
 import { VendorController } from './vendor.controller';
 import { VendorJwtStrategy } from './strategies/vendor-jwt.strategy';
@@ -21,7 +22,7 @@ import { SmsModule } from '../sms/sms.module';
     CloudinaryModule,
     UserModule,
     SmsModule,
-    TypeOrmModule.forFeature([Vendor, VendorRating, User]),
+    TypeOrmModule.forFeature([Vendor, VendorRating, User, VendorSubscription]),
     PassportModule.register({ defaultStrategy: 'vendor-jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

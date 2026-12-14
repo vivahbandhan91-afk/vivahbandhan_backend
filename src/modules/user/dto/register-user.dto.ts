@@ -62,10 +62,25 @@ export class RegisterUserDto {
   @IsString()
   motherTongue?: string;
 
+  @ApiPropertyOptional({ example: 'Hindu' })
+  @IsOptional()
+  @IsString()
+  religion?: string;
+
+  @ApiPropertyOptional({ example: 'Brahmin' })
+  @IsOptional()
+  @IsString()
+  caste?: string;
+
   @ApiPropertyOptional({ example: 'Gour' })
   @IsOptional()
   @IsString()
   subCaste?: string;
+
+  @ApiPropertyOptional({ example: 'Mesh' })
+  @IsOptional()
+  @IsString()
+  horoscope?: string;
 
   @ApiPropertyOptional({ example: ['Reading', 'Cricket'], type: [String] })
   @IsOptional()
@@ -127,6 +142,11 @@ export class RegisterUserDto {
   @Type(() => Number)
   @IsNumber()
   annualIncome?: number;
+
+  @ApiPropertyOptional({ example: 'Delhi' })
+  @IsOptional()
+  @IsString()
+  city?: string;
 
   @ApiPropertyOptional({ example: 'Delhi' })
   @IsOptional()

@@ -67,6 +67,7 @@ export class UserOrAdminJwtAuthGuard implements CanActivate {
 
         if (user && user.isActive) {
           request.user = user;
+          (request as any).authActorType = 'user';
           return true;
         }
       }
@@ -91,6 +92,7 @@ export class UserOrAdminJwtAuthGuard implements CanActivate {
 
         if (admin && admin.isActive) {
           request.user = admin;
+          (request as any).authActorType = 'admin';
           return true;
         }
       }

@@ -8,10 +8,15 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { User } from './entities/user.entity';
+import { UserContactView } from '../user-subscription-plan/entities/user-contact-view.entity';
+import {
+  UserSubscription,
+  UserSubscriptionStatus,
+} from '../user-subscription-plan/entities/user-subscription.entity';
 import { RegisterUserDto } from './dto/register-user.dto';
 import { LoginUserDto } from './dto/login-user.dto';
 import { LoginOtpDto } from './dto/login-otp.dto';
@@ -35,6 +40,10 @@ export class UserService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    @InjectRepository(UserContactView)
+    private readonly contactViewRepository: Repository<UserContactView>,
+    @InjectRepository(UserSubscription)
+    private readonly subscriptionRepository: Repository<UserSubscription>,
     private readonly jwtService: JwtService,
     private readonly cloudinaryService: CloudinaryService,
     private readonly smsService: SmsService,
@@ -108,6 +117,101 @@ export class UserService {
       ...safeUser
     } = user;
     return safeUser;
+  }
+
+  /**
+   * Helper: Strip private PII (phone, email, dateOfBirth) for public/third-party views
+   */
+  private sanitizePublicUser(
+    user: User,
+    options?: { includeUnlockedContact?: boolean },
+  ): Partial<User> {
+    const {
+      password,
+      loginNonce,
+      loginNonceExpiry,
+      dateOfBirth,
+      phone,
+      email,
+      ...publicUser
+    } = user;
+
+    if (options?.includeUnlockedContact) {
+      return {
+        ...publicUser,
+        phone,
+        email,
+      };
+    }
+
+    return publicUser;
+  }
+
+  /**
+   * Helper: Batch-fetch currently active (non-expired) subscription per userId
+   */
+  private async getActiveSubscriptionMap(
+    userIds: string[],
+  ): Promise<Map<string, UserSubscription>> {
+    const map = new Map<string, UserSubscription>();
+    if (!userIds || userIds.length === 0) {
+      return map;
+    }
+
+    const subs = await this.subscriptionRepository.find({
+      where: {
+        userId: In(userIds),
+        status: UserSubscriptionStatus.ACTIVE,
+      },
+      order: { createdAt: 'DESC' },
+    });
+
+    const now = new Date();
+    for (const sub of subs) {
+      if (map.has(sub.userId)) continue;
+      if (sub.expiryDate && now > new Date(sub.expiryDate)) continue;
+      map.set(sub.userId, sub);
+    }
+
+    return map;
+  }
+
+  /**
+   * Helper: Attach subscription plan fields to a sanitized user payload
+   */
+  private attachUserSubscription(
+    safeUser: Partial<User>,
+    activeSub?: UserSubscription,
+    includeDetails = false,
+  ) {
+    const base = {
+      ...safeUser,
+      subscriptionPlan: activeSub ? activeSub.planName : 'Base Plan',
+      isSubscribed: Boolean(
+        activeSub && activeSub.planName.toLowerCase() !== 'base plan',
+      ),
+    };
+
+    if (!includeDetails) {
+      return base;
+    }
+
+    return {
+      ...base,
+      subscription: activeSub
+        ? {
+            id: activeSub.id,
+            planId: activeSub.planId,
+            planName: activeSub.planName,
+            status: activeSub.status,
+            paymentStatus: activeSub.paymentStatus,
+            amountPaid: activeSub.amountPaid,
+            startDate: activeSub.startDate,
+            expiryDate: activeSub.expiryDate,
+            durationDays: activeSub.durationDays,
+          }
+        : null,
+    };
   }
 
   /**
@@ -235,14 +339,46 @@ export class UserService {
   /**
    * Get user profile by matrimonial userId
    */
-  async getProfile(userId: string) {
+  async getProfile(
+    userId: string,
+    caller?: { actorType?: 'user' | 'admin'; userId?: string },
+  ) {
     const user = await this.userRepository.findOne({ where: { userId } });
 
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    return this.sanitizeUser(user);
+    const subMap = await this.getActiveSubscriptionMap([user.userId]);
+    const activeSub = subMap.get(user.userId);
+
+    // Full sanitized profile + subscription details only for Admin or self-lookup
+    if (
+      caller?.actorType === 'admin' ||
+      (caller?.userId && caller.userId === user.userId)
+    ) {
+      return this.attachUserSubscription(this.sanitizeUser(user), activeSub, true);
+    }
+
+    // For another member, reveal phone/email only if already unlocked via subscription
+    let isContactUnlocked = false;
+    if (caller?.userId) {
+      const unlocked = await this.contactViewRepository.findOne({
+        where: {
+          viewerUserId: caller.userId,
+          viewedUserId: user.userId,
+        },
+      });
+      isContactUnlocked = Boolean(unlocked);
+    }
+
+    return this.attachUserSubscription(
+      this.sanitizePublicUser(user, {
+        includeUnlockedContact: isContactUnlocked,
+      }),
+      activeSub,
+      false,
+    );
   }
 
   /**
@@ -350,8 +486,22 @@ export class UserService {
   /**
    * List all users (with optional pagination)
    */
-  async getUsers(query: UserQueryDto) {
+  async getUsers(
+    query: UserQueryDto,
+    caller?: { actorType?: 'user' | 'admin'; userId?: string },
+  ) {
     const { page, limit } = query;
+    const isAdminCaller = caller?.actorType === 'admin';
+    const mapUsers = async (list: User[]) => {
+      const subMap = await this.getActiveSubscriptionMap(list.map((u) => u.userId));
+      return list.map((u) =>
+        this.attachUserSubscription(
+          isAdminCaller ? this.sanitizeUser(u) : this.sanitizePublicUser(u),
+          subMap.get(u.userId),
+          isAdminCaller,
+        ),
+      );
+    };
 
     if (!page || !limit) {
       const users = await this.userRepository.find({
@@ -361,7 +511,7 @@ export class UserService {
 
       return {
         count: users.length,
-        users: users.map((u) => this.sanitizeUser(u)),
+        users: await mapUsers(users),
       };
     }
 
@@ -381,7 +531,7 @@ export class UserService {
       page: pageNumber,
       limit: limitNumber,
       totalPages: Math.ceil(total / limitNumber),
-      users: users.map((u) => this.sanitizeUser(u)),
+      users: await mapUsers(users),
     };
   }
 
@@ -431,10 +581,13 @@ export class UserService {
 
     if (!page && !limit) {
       const users = await qb.getMany();
+      const subMap = await this.getActiveSubscriptionMap(users.map((u) => u.userId));
       return {
         gender,
         count: users.length,
-        users: users.map((u) => this.sanitizeUser(u)),
+        users: users.map((u) =>
+          this.attachUserSubscription(this.sanitizePublicUser(u), subMap.get(u.userId), false),
+        ),
       };
     }
 
@@ -445,6 +598,7 @@ export class UserService {
     qb.skip(skip).take(limitNumber);
 
     const [users, total] = await qb.getManyAndCount();
+    const subMap = await this.getActiveSubscriptionMap(users.map((u) => u.userId));
 
     return {
       gender,
@@ -452,7 +606,9 @@ export class UserService {
       page: pageNumber,
       limit: limitNumber,
       totalPages: Math.ceil(total / limitNumber),
-      users: users.map((u) => this.sanitizeUser(u)),
+      users: users.map((u) =>
+        this.attachUserSubscription(this.sanitizePublicUser(u), subMap.get(u.userId), false),
+      ),
     };
   }
 

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Length } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 
 export class CreateGeneralEnquiryDto {
   @ApiProperty({
@@ -10,6 +10,15 @@ export class CreateGeneralEnquiryDto {
   @IsNotEmpty({ message: 'Name is required' })
   @Length(2, 100, { message: 'Name must be between 2 and 100 characters' })
   name: string;
+
+  @ApiPropertyOptional({
+    example: 'User',
+    description: 'Role of the person submitting the enquiry (e.g. User, Vendor, Visitor)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50, { message: 'Role must be at most 50 characters' })
+  role?: string;
 
   @ApiProperty({
     example: '+91 9876543210',

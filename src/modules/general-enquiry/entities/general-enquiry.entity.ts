@@ -29,6 +29,9 @@ export class GeneralEnquiry {
   @Column({ length: 100 })
   name: string;
 
+  @Column({ nullable: true, length: 50 })
+  role?: string;
+
   @Column({ length: 20 })
   phone: string;
 
