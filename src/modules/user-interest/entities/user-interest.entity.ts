@@ -18,10 +18,10 @@ export class UserInterest {
   id: number;
 
   @Column({ length: 30 })
-  senderUserId: string; // e.g. VB123456
+  senderUserId: string; // e.g. KU123456
 
   @Column({ length: 30 })
-  receiverUserId: string; // e.g. VB654321
+  receiverUserId: string; // e.g. KU654321
 
   @Column({
     type: 'enum',

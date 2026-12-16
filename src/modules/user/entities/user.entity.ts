@@ -19,7 +19,7 @@ import { ProfileStatus } from '../../../common/enums/profile-status.enum';
 @Index(['profession', 'annualIncome'])
 export class User {
   @PrimaryColumn({ length: 20 })
-  userId: string; // e.g. VB123456
+  userId: string; // e.g. KU123456
 
   @Column({ length: 50 })
   first_name: string;
@@ -107,6 +107,9 @@ export class User {
 
   @Column({ type: 'bigint', nullable: true })
   annualIncome: number;
+
+  @Column({ default: 'INR', length: 10 })
+  incomeCurrency: string;
 
   @Column({ nullable: true, length: 100 })
   city: string;

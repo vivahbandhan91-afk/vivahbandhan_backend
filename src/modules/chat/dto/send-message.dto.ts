@@ -4,7 +4,7 @@ import { ChatMessageType } from '../entities/chat-message.entity';
 
 export class SendMessageDto {
   @ApiPropertyOptional({
-    example: 'VB123456',
+    example: 'KU123456',
     description: 'Target recipient Matrimonial User ID',
   })
   @IsOptional()
@@ -13,7 +13,7 @@ export class SendMessageDto {
   toUserId?: string;
 
   @ApiPropertyOptional({
-    example: 'VB123456',
+    example: 'KU123456',
     description: 'Alias for toUserId (compatibility with receiverId)',
   })
   @IsOptional()

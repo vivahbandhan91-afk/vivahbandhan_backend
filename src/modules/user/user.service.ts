@@ -51,14 +51,14 @@ export class UserService {
   ) { }
 
   /**
-   * Helper: Generate unique matrimonial userId starting with VB + 6 digits (e.g. VB123456)
+   * Helper: Generate unique matrimonial userId starting with KU + 6 digits (e.g. KU123456)
    */
   private async generateUniqueUserId(): Promise<string> {
     let userId = '';
     let exists = true;
     while (exists) {
       const digits = Math.floor(100000 + Math.random() * 900000);
-      userId = `VB${digits}`;
+      userId = `KU${digits}`;
       const found = await this.userRepository.findOne({ where: { userId } });
       if (!found) {
         exists = false;
@@ -286,6 +286,9 @@ export class UserService {
       relativeName,
       relation,
       livingWith: livingWithVal ? String(livingWithVal).trim() : null,
+      incomeCurrency: body.incomeCurrency
+        ? body.incomeCurrency.trim().toUpperCase()
+        : 'INR',
       password: hashedPassword,
       email: body.email ? body.email.toLowerCase() : null,
       dateOfBirth: body.dateOfBirth ? new Date(body.dateOfBirth) : null,
@@ -639,6 +642,8 @@ export class UserService {
           user.age = autoAge;
         } else if (key === 'livingWith' || key === 'living_with' || key === 'living with') {
           user.livingWith = String(body[key]).trim();
+        } else if (key === 'incomeCurrency') {
+          user.incomeCurrency = String(body[key]).trim().toUpperCase();
         } else {
           user[key] = body[key];
         }

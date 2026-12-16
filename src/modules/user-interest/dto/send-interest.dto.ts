@@ -3,8 +3,8 @@ import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class SendInterestDto {
   @ApiProperty({
-    description: 'Target user ID to express/send interest to (e.g. VB123456)',
-    example: 'VB123456',
+    description: 'Target user ID to express/send interest to (e.g. KU123456)',
+    example: 'KU123456',
   })
   @IsNotEmpty()
   @IsString()

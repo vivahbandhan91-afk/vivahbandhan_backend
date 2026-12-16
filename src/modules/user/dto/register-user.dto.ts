@@ -8,22 +8,42 @@ import {
   Min,
   Max,
   MinLength,
+  MaxLength,
+  Matches,
   IsArray,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { UserGender } from '../../../common/enums/user-gender.enum';
 import { MaritalStatus } from '../../../common/enums/marital-status.enum';
 
 export class RegisterUserDto {
-  @ApiProperty({ example: 'Rahul', description: 'First name of user' })
+  @ApiProperty({
+    example: 'Rahul',
+    description: 'First name of user (alphabetical characters and spaces only)',
+  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty({ message: 'First name is required' })
+  @Matches(/^[A-Za-z ]+$/, {
+    message: 'First name must contain only alphabetical characters and spaces',
+  })
   first_name: string;
 
-  @ApiPropertyOptional({ example: 'Sharma', description: 'Last name of user' })
+  @ApiPropertyOptional({
+    example: 'Sharma',
+    description: 'Last name of user (alphabetical characters and spaces only)',
+  })
   @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return trimmed === '' ? undefined : trimmed;
+  })
   @IsString()
+  @Matches(/^[A-Za-z ]+$/, {
+    message: 'Last name must contain only alphabetical characters and spaces',
+  })
   last_name?: string;
 
   @ApiProperty({ example: '1998-05-15', description: 'Date of birth (YYYY-MM-DD)' })
@@ -35,10 +55,16 @@ export class RegisterUserDto {
   @IsNotEmpty({ message: 'Phone number is required' })
   phone: string;
 
-  @ApiProperty({ example: 'Password@123', description: 'Password (min 8 characters)' })
+  @ApiProperty({
+    example: 'Password@123',
+    description: 'Password (min 8 characters, at least 1 number and 1 special character)',
+  })
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
   @MinLength(8, { message: 'Password must be at least 8 characters' })
+  @Matches(/^(?=.*\d)(?=.*[^A-Za-z0-9\s]).+$/, {
+    message: 'Password must contain at least 1 number and 1 special character',
+  })
   password: string;
 
   @ApiPropertyOptional({ example: 'rahul@example.com', description: 'Email address (optional, unique)' })
@@ -48,7 +74,8 @@ export class RegisterUserDto {
 
   @ApiPropertyOptional({ enum: UserGender, example: UserGender.MALE })
   @IsOptional()
-  @IsEnum(UserGender)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @IsEnum(UserGender, { message: 'gender must be one of: male, female, other' })
   gender?: UserGender;
 
   @ApiPropertyOptional({ example: 175, description: 'Height in cm (100 - 250)' })
@@ -119,7 +146,8 @@ export class RegisterUserDto {
 
   @ApiPropertyOptional({ enum: MaritalStatus, default: MaritalStatus.SINGLE })
   @IsOptional()
-  @IsEnum(MaritalStatus)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @IsEnum(MaritalStatus, { message: 'maritalStatus must be one of: single, divorced, widowed' })
   maritalStatus?: MaritalStatus;
 
   @ApiPropertyOptional({ example: 'B.Tech' })
@@ -142,6 +170,21 @@ export class RegisterUserDto {
   @Type(() => Number)
   @IsNumber()
   annualIncome?: number;
+
+  @ApiPropertyOptional({
+    example: 'INR',
+    default: 'INR',
+    description: 'Currency code for annualIncome (e.g. INR, USD, GBP, AED)',
+  })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim().toUpperCase();
+    return trimmed === '' ? undefined : trimmed;
+  })
+  @IsString()
+  @MaxLength(10, { message: 'incomeCurrency must not exceed 10 characters' })
+  incomeCurrency?: string;
 
   @ApiPropertyOptional({ example: 'Delhi' })
   @IsOptional()

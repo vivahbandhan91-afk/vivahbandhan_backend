@@ -161,7 +161,7 @@ export class UserSubscriptionPlanController {
   })
   @ApiParam({
     name: 'targetUserId',
-    example: 'VB654321',
+    example: 'KU654321',
     description: 'Matrimonial UserId whose contact details to unlock',
   })
   @ApiResponse({

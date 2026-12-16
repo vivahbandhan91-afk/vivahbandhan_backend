@@ -23,7 +23,7 @@ export class UserNotification {
 
   @Index()
   @Column({ length: 30 })
-  userId: string; // Recipient userId (e.g. VB123456)
+  userId: string; // Recipient userId (e.g. KU123456)
 
   @Column({
     type: 'enum',

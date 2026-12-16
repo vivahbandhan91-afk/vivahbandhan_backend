@@ -6,6 +6,8 @@ import {
   IsString,
   Min,
   Max,
+  MaxLength,
+  Matches,
   IsArray,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -14,14 +16,32 @@ import { UserGender } from '../../../common/enums/user-gender.enum';
 import { MaritalStatus } from '../../../common/enums/marital-status.enum';
 
 export class UpdateUserDto {
-  @ApiPropertyOptional({ example: 'Rahul' })
+  @ApiPropertyOptional({
+    example: 'Rahul',
+    description: 'First name of user (alphabetical characters and spaces only)',
+  })
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @Matches(/^[A-Za-z ]+$/, {
+    message: 'First name must contain only alphabetical characters and spaces',
+  })
   first_name?: string;
 
-  @ApiPropertyOptional({ example: 'Sharma' })
+  @ApiPropertyOptional({
+    example: 'Sharma',
+    description: 'Last name of user (alphabetical characters and spaces only)',
+  })
   @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return trimmed === '' ? undefined : trimmed;
+  })
   @IsString()
+  @Matches(/^[A-Za-z ]+$/, {
+    message: 'Last name must contain only alphabetical characters and spaces',
+  })
   last_name?: string;
 
   @ApiPropertyOptional({ example: '1998-05-15' })
@@ -35,7 +55,8 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({ enum: UserGender })
   @IsOptional()
-  @IsEnum(UserGender)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @IsEnum(UserGender, { message: 'gender must be one of: male, female, other' })
   gender?: UserGender;
 
   @ApiPropertyOptional({ example: 178 })
@@ -128,7 +149,8 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({ enum: MaritalStatus })
   @IsOptional()
-  @IsEnum(MaritalStatus)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @IsEnum(MaritalStatus, { message: 'maritalStatus must be one of: single, divorced, widowed' })
   maritalStatus?: MaritalStatus;
 
   @ApiPropertyOptional({ example: 'M.Tech' })
@@ -151,6 +173,21 @@ export class UpdateUserDto {
   @Type(() => Number)
   @IsNumber()
   annualIncome?: number;
+
+  @ApiPropertyOptional({
+    example: 'INR',
+    default: 'INR',
+    description: 'Currency code for annualIncome (e.g. INR, USD, GBP, AED)',
+  })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim().toUpperCase();
+    return trimmed === '' ? undefined : trimmed;
+  })
+  @IsString()
+  @MaxLength(10, { message: 'incomeCurrency must not exceed 10 characters' })
+  incomeCurrency?: string;
 
   @ApiPropertyOptional({ example: 'Bengaluru' })
   @IsOptional()

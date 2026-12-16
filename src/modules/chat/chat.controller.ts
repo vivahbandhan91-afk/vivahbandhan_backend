@@ -53,7 +53,7 @@ export class ChatController {
   })
   @ApiParam({
     name: 'targetUserId',
-    example: 'VB123456',
+    example: 'KU123456',
     description: 'Partner Matrimonial User ID',
   })
   @ApiResponse({ status: 200, description: 'Chat message history' })
@@ -108,7 +108,7 @@ export class ChatController {
   })
   @ApiParam({
     name: 'targetUserId',
-    example: 'VB123456',
+    example: 'KU123456',
     description: 'Partner Matrimonial User ID whose messages should be marked read',
   })
   @ApiResponse({ status: 200, description: 'Messages marked as read' })

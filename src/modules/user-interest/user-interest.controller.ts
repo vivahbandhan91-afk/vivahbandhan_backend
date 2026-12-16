@@ -166,7 +166,7 @@ export class UserInterestController {
   @ApiOperation({
     summary: 'Check connection / interest status between logged-in user and target user',
   })
-  @ApiParam({ name: 'targetUserId', description: 'Target user ID (e.g. VB123456)', example: 'VB123456' })
+  @ApiParam({ name: 'targetUserId', description: 'Target user ID (e.g. KU123456)', example: 'KU123456' })
   @ApiResponse({ status: 200, description: 'Status retrieved successfully' })
   getInterestStatusWithUser(
     @CurrentUser('userId') currentUserId: string,
