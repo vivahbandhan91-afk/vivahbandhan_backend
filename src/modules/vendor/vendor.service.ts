@@ -99,16 +99,41 @@ export class VendorService implements OnModuleInit {
   /**
    * Helper: Strip sensitive password & nonce fields from Vendor entity
    */
-  private sanitizeVendor(vendor: Vendor): Partial<Vendor> {
+  private sanitizeVendor(vendor: Vendor): Partial<Vendor> & {
+    originalPrice: number | null;
+    offerPrice: number | null;
+  } {
     const {
       password,
+      email,
       loginNonce,
       loginNonceExpiry,
       forgotPasswordNonce,
       forgotPasswordNonceExpiry,
       ...safeVendor
     } = vendor;
-    return safeVendor;
+
+    const originalPrice =
+      safeVendor.price !== null && safeVendor.price !== undefined
+        ? Number(safeVendor.price)
+        : null;
+    const discountPercentage =
+      safeVendor.discountPercentage !== null &&
+      safeVendor.discountPercentage !== undefined
+        ? Number(safeVendor.discountPercentage)
+        : null;
+    const offerPrice =
+      safeVendor.offerPrice !== null && safeVendor.offerPrice !== undefined
+        ? Number(safeVendor.offerPrice)
+        : originalPrice !== null && discountPercentage !== null
+        ? Math.round(originalPrice * (1 - discountPercentage / 100) * 100) / 100
+        : originalPrice;
+
+    return {
+      ...safeVendor,
+      originalPrice,
+      offerPrice,
+    };
   }
 
   /**
@@ -197,7 +222,7 @@ export class VendorService implements OnModuleInit {
       ...dto,
       vendorId,
       password: hashedPassword,
-      email: dto.email ? dto.email.toLowerCase() : null,
+      email: null,
       status: VendorStatus.PENDING,
       isActive: true,
     });
@@ -450,6 +475,12 @@ export class VendorService implements OnModuleInit {
    * Change Password (Authenticated Vendor)
    */
   async changePassword(vendorId: string, dto: ChangeVendorPasswordDto) {
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException(
+        'New password and confirm password do not match',
+      );
+    }
+
     const vendor = await this.vendorRepository.findOne({
       where: { vendorId },
     });
@@ -578,10 +609,15 @@ export class VendorService implements OnModuleInit {
 
     // Update simple scalar fields
     if (dto.name !== undefined) vendor.name = dto.name;
-    if (dto.email !== undefined) vendor.email = dto.email;
     if (dto.city !== undefined) vendor.city = dto.city;
     if (dto.state !== undefined) vendor.state = dto.state;
     if (dto.address !== undefined) vendor.address = dto.address;
+    if (dto.latitude !== undefined) {
+      vendor.latitude = dto.latitude !== null ? Number(dto.latitude) : null;
+    }
+    if (dto.longitude !== undefined) {
+      vendor.longitude = dto.longitude !== null ? Number(dto.longitude) : null;
+    }
     if (dto.description !== undefined) vendor.description = dto.description;
     if (dto.business_type !== undefined) vendor.business_type = dto.business_type;
 
@@ -589,15 +625,71 @@ export class VendorService implements OnModuleInit {
       vendor.businessName = dto.businessName ?? dto.business_name;
     }
 
-    if (dto.price !== undefined && dto.price !== null) {
-      vendor.price = Number(dto.price);
+    const incomingOriginalPrice =
+      dto.originalPrice !== undefined && dto.originalPrice !== null
+        ? Number(dto.originalPrice)
+        : dto.price !== undefined && dto.price !== null
+        ? Number(dto.price)
+        : undefined;
+
+    if (incomingOriginalPrice !== undefined) {
+      vendor.price = incomingOriginalPrice;
     }
 
-    if (
-      (dto.discountPercentage !== undefined && dto.discountPercentage !== null) ||
-      (dto.discount_percentage !== undefined && dto.discount_percentage !== null)
-    ) {
-      vendor.discountPercentage = Number(dto.discountPercentage ?? dto.discount_percentage);
+    const effectiveOriginalPrice =
+      vendor.price !== null && vendor.price !== undefined
+        ? Number(vendor.price)
+        : null;
+
+    const incomingDiscount =
+      dto.discountPercentage !== undefined && dto.discountPercentage !== null
+        ? Number(dto.discountPercentage)
+        : dto.discount_percentage !== undefined && dto.discount_percentage !== null
+        ? Number(dto.discount_percentage)
+        : undefined;
+
+    const incomingOfferPrice =
+      dto.offerPrice !== undefined && dto.offerPrice !== null
+        ? Number(dto.offerPrice)
+        : undefined;
+
+    if (incomingOfferPrice !== undefined) {
+      if (effectiveOriginalPrice === null || effectiveOriginalPrice <= 0) {
+        throw new BadRequestException(
+          'Original price must be greater than 0 when setting offerPrice',
+        );
+      }
+      if (incomingOfferPrice > effectiveOriginalPrice) {
+        throw new BadRequestException(
+          'Offer price cannot be greater than original price',
+        );
+      }
+      vendor.offerPrice = incomingOfferPrice;
+      vendor.discountPercentage =
+        Math.round(
+          ((effectiveOriginalPrice - incomingOfferPrice) /
+            effectiveOriginalPrice) *
+            100 *
+            100,
+        ) / 100;
+    } else if (incomingDiscount !== undefined) {
+      vendor.discountPercentage = incomingDiscount;
+      if (effectiveOriginalPrice !== null) {
+        vendor.offerPrice =
+          Math.round(
+            effectiveOriginalPrice * (1 - incomingDiscount / 100) * 100,
+          ) / 100;
+      }
+    } else if (incomingOriginalPrice !== undefined) {
+      const existingDiscount =
+        vendor.discountPercentage !== null &&
+        vendor.discountPercentage !== undefined
+          ? Number(vendor.discountPercentage)
+          : 0;
+      vendor.offerPrice =
+        Math.round(
+          incomingOriginalPrice * (1 - existingDiscount / 100) * 100,
+        ) / 100;
     }
 
     if (
@@ -815,6 +907,32 @@ export class VendorService implements OnModuleInit {
   /**
    * Get All Vendors with pagination and filtering
    */
+  /**
+   * Helper: Calculate Haversine distance in kilometers between two coordinates
+   */
+  private calculateDistanceKm(
+    lat1: number,
+    lon1: number,
+    lat2: number,
+    lon2: number,
+  ): number {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const earthRadiusKm = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) *
+        Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return Math.round(earthRadiusKm * c * 100) / 100;
+  }
+
+  /**
+   * Get all vendors (supports optional pagination, search, filters, and nearest-first geo sorting)
+   */
   async getVendors(query: VendorQueryDto) {
     const {
       page,
@@ -824,6 +942,9 @@ export class VendorService implements OnModuleInit {
       city,
       state,
       status,
+      lat,
+      lng,
+      radiusKm,
     } = query;
 
     const queryBuilder = this.vendorRepository.createQueryBuilder('vendor');
@@ -852,6 +973,83 @@ export class VendorService implements OnModuleInit {
         '(vendor.name LIKE :search OR vendor.phone LIKE :search OR vendor.city LIKE :search OR vendor.business_type LIKE :search)',
         { search: `%${search}%` },
       );
+    }
+
+    const hasGeoFilter = lat !== undefined && lng !== undefined;
+
+    if (hasGeoFilter) {
+      const userLat = Number(lat);
+      const userLng = Number(lng);
+      const maxRadius = radiusKm !== undefined ? Number(radiusKm) : null;
+
+      const allVendors = await queryBuilder.getMany();
+
+      let withDistance = allVendors.map((vendor) => {
+        const distanceKm =
+          vendor.latitude !== null &&
+          vendor.latitude !== undefined &&
+          vendor.longitude !== null &&
+          vendor.longitude !== undefined
+            ? this.calculateDistanceKm(
+                userLat,
+                userLng,
+                Number(vendor.latitude),
+                Number(vendor.longitude),
+              )
+            : null;
+        return { vendor, distanceKm };
+      });
+
+      if (maxRadius !== null) {
+        withDistance = withDistance.filter(
+          (item) => item.distanceKm !== null && item.distanceKm <= maxRadius,
+        );
+      }
+
+      // Sort closest-first; vendors without coordinates go last
+      withDistance.sort((a, b) => {
+        if (a.distanceKm === null && b.distanceKm === null) return 0;
+        if (a.distanceKm === null) return 1;
+        if (b.distanceKm === null) return -1;
+        return a.distanceKm - b.distanceKm;
+      });
+
+      const total = withDistance.length;
+      const pageNumber = page ? Number(page) : null;
+      const limitNumber = limit ? Number(limit) : null;
+
+      const pagedItems =
+        pageNumber && limitNumber
+          ? withDistance.slice((pageNumber - 1) * limitNumber, pageNumber * limitNumber)
+          : withDistance;
+
+      const subMap = await this.getActiveSubscriptionMap(
+        pagedItems.map((item) => item.vendor.vendorId),
+      );
+
+      const mappedVendors = pagedItems.map((item) => ({
+        ...this.attachVendorSubscription(
+          this.sanitizeVendor(item.vendor),
+          subMap.get(item.vendor.vendorId),
+        ),
+        distanceKm: item.distanceKm,
+      }));
+
+      if (!pageNumber || !limitNumber) {
+        return {
+          total,
+          count: mappedVendors.length,
+          vendors: mappedVendors,
+        };
+      }
+
+      return {
+        total,
+        page: pageNumber,
+        limit: limitNumber,
+        totalPages: Math.ceil(total / limitNumber),
+        vendors: mappedVendors,
+      };
     }
 
     queryBuilder.orderBy('vendor.createdAt', 'DESC');

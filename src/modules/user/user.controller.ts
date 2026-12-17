@@ -48,7 +48,7 @@ export class UserController {
   @Post('userRegistration')
   @ApiOperation({ summary: 'Register a new matrimonial user' })
   @ApiResponse({ status: 201, description: 'Registration successful' })
-  @ApiResponse({ status: 409, description: 'Phone or email already registered' })
+  @ApiResponse({ status: 409, description: 'Phone number already registered' })
   register(@Body() dto: RegisterUserDto) {
     return this.userService.register(dto);
   }

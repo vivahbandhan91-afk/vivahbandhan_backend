@@ -1,6 +1,5 @@
 import {
   IsBoolean,
-  IsEmail,
   IsEnum,
   IsNumber,
   IsOptional,
@@ -50,14 +49,6 @@ export class UpdateVendorDto {
   phone?: string;
 
   @ApiPropertyOptional({
-    example: 'vendor@example.com',
-    description: 'Vendor email address',
-  })
-  @IsOptional()
-  @IsEmail({}, { message: 'Invalid email format' })
-  email?: string;
-
-  @ApiPropertyOptional({
     enum: VendorBusinessType,
     example: VendorBusinessType.HALL,
     description: 'Vendor business type category',
@@ -91,14 +82,56 @@ export class UpdateVendorDto {
   state?: string;
 
   @ApiPropertyOptional({
+    example: 19.076,
+    description: 'Business location latitude (-90 to 90)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Latitude must be a number' })
+  @Min(-90, { message: 'Latitude must be >= -90' })
+  @Max(90, { message: 'Latitude must be <= 90' })
+  latitude?: number;
+
+  @ApiPropertyOptional({
+    example: 72.8777,
+    description: 'Business location longitude (-180 to 180)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Longitude must be a number' })
+  @Min(-180, { message: 'Longitude must be >= -180' })
+  @Max(180, { message: 'Longitude must be <= 180' })
+  longitude?: number;
+
+  @ApiPropertyOptional({
     example: 50000,
-    description: 'Base / starting price (number)',
+    description: 'Original / base price (number)',
   })
   @IsOptional()
   @Type(() => Number)
   @IsNumber({}, { message: 'Price must be a number' })
   @Min(0, { message: 'Price cannot be negative' })
   price?: number;
+
+  @ApiPropertyOptional({
+    example: 50000,
+    description: 'Original price (alias for price)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Original price must be a number' })
+  @Min(0, { message: 'Original price cannot be negative' })
+  originalPrice?: number;
+
+  @ApiPropertyOptional({
+    example: 45000,
+    description: 'Offer / discounted price (auto-calculates discountPercentage if provided)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Offer price must be a number' })
+  @Min(0, { message: 'Offer price cannot be negative' })
+  offerPrice?: number;
 
   @ApiPropertyOptional({
     example: 10,

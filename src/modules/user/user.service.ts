@@ -226,15 +226,6 @@ export class UserService {
       throw new ConflictException('Phone number already registered');
     }
 
-    if (body.email) {
-      const existingEmail = await this.userRepository.findOne({
-        where: { email: body.email.toLowerCase() },
-      });
-      if (existingEmail) {
-        throw new ConflictException('Email address already registered');
-      }
-    }
-
     // Auto calculate age strictly from dateOfBirth
     if (!body.dateOfBirth) {
       throw new BadRequestException('Date of birth is required');
@@ -245,53 +236,38 @@ export class UserService {
     }
 
     // Validate Profile Handled By
-    let relativeName = body.relativeName || null;
-    let relation = body.relation || null;
-    if (body.handledBy) {
-      const normalizedHandledBy = body.handledBy.trim().toLowerCase();
-      if (normalizedHandledBy !== 'self') {
-        if (!body.relativeName || !body.relativeName.trim()) {
-          throw new BadRequestException(
-            'relativeName is required when profile is handled by a family member',
-          );
-        }
-        if (!body.relation || !body.relation.trim()) {
-          throw new BadRequestException(
-            'relation is required when profile is handled by a family member (e.g. Father, Mother, Brother, Sister)',
-          );
-        }
-      } else {
-        relativeName = null;
-        relation = null;
+    let relativeName: string | null = null;
+    const normalizedHandledBy = body.handledBy.trim().toLowerCase();
+    if (normalizedHandledBy !== 'self') {
+      if (!body.relativeName || !body.relativeName.trim()) {
+        throw new BadRequestException(
+          'relativeName is required when profile is handled by anyone other than Self',
+        );
       }
+      relativeName = body.relativeName.trim();
     }
 
     const hashedPassword = await bcrypt.hash(body.password, 10);
     const userId = await this.generateUniqueUserId();
     const referralCode = await this.generateUniqueReferralCode();
 
-    const livingWithVal =
-      body.livingWith !== undefined
-        ? body.livingWith
-        : body.living_with !== undefined
-        ? body.living_with
-        : body['living with'];
-
     const user = this.userRepository.create({
-      ...body,
+      first_name: body.first_name,
+      last_name: body.last_name,
+      dateOfBirth: new Date(body.dateOfBirth),
+      gender: body.gender,
+      handledBy: body.handledBy,
+      phone: body.phone,
+      password: hashedPassword,
       userId,
       age: calculatedAge,
       referralCode,
       referredBy: null,
       relativeName,
-      relation,
-      livingWith: livingWithVal ? String(livingWithVal).trim() : null,
-      incomeCurrency: body.incomeCurrency
-        ? body.incomeCurrency.trim().toUpperCase()
-        : 'INR',
-      password: hashedPassword,
-      email: body.email ? body.email.toLowerCase() : null,
-      dateOfBirth: body.dateOfBirth ? new Date(body.dateOfBirth) : null,
+      relation: null,
+      livingWith: null,
+      incomeCurrency: 'INR',
+      email: null,
       isActive: true,
       profile_status: ProfileStatus.UNVERIFIED,
     });

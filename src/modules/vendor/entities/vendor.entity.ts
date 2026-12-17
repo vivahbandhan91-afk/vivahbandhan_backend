@@ -53,6 +53,30 @@ export class Vendor {
 
   @Column({
     type: 'decimal',
+    precision: 10,
+    scale: 7,
+    nullable: true,
+    transformer: {
+      to: (value: number | null) => value,
+      from: (value: string | null) => (value !== null ? parseFloat(value) : null),
+    },
+  })
+  latitude: number | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 7,
+    nullable: true,
+    transformer: {
+      to: (value: number | null) => value,
+      from: (value: string | null) => (value !== null ? parseFloat(value) : null),
+    },
+  })
+  longitude: number | null;
+
+  @Column({
+    type: 'decimal',
     precision: 12,
     scale: 2,
     nullable: true,
@@ -62,6 +86,18 @@ export class Vendor {
     },
   })
   price: number;
+
+  @Column({
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: {
+      to: (value: number | null) => value,
+      from: (value: string | null) => (value !== null ? parseFloat(value) : null),
+    },
+  })
+  offerPrice: number | null;
 
   @Column({
     type: 'decimal',

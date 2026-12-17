@@ -4,6 +4,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Max,
   Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -70,4 +71,36 @@ export class VendorQueryDto {
   @IsOptional()
   @IsEnum(VendorStatus)
   status?: VendorStatus;
+
+  @ApiPropertyOptional({
+    example: 19.076,
+    description: 'User latitude for nearest vendor sorting (-90 to 90)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  lat?: number;
+
+  @ApiPropertyOptional({
+    example: 72.8777,
+    description: 'User longitude for nearest vendor sorting (-180 to 180)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  lng?: number;
+
+  @ApiPropertyOptional({
+    example: 25,
+    description: 'Optional max distance radius in km when lat & lng are provided',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.1)
+  radiusKm?: number;
 }

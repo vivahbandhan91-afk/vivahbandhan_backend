@@ -5,7 +5,7 @@ import {
   IsString,
   MinLength,
   MaxLength,
-  IsEmail,
+  Matches,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { VendorBusinessType } from '../../../common/enums/vendor-business-type.enum';
@@ -41,20 +41,17 @@ export class RegisterVendorDto {
 
   @ApiProperty({
     example: 'Vendor@12345',
-    description: 'Vendor login password (min 8 chars)',
+    description:
+      'Vendor login password (min 8 characters, at least 1 uppercase letter, 1 number and 1 special character)',
   })
   @IsString()
   @IsNotEmpty({ message: 'Password is required' })
   @MinLength(8, { message: 'Password must be at least 8 characters long' })
-  password: string;
-
-  @ApiPropertyOptional({
-    example: 'vendor@example.com',
-    description: 'Vendor contact email address',
+  @Matches(/^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).+$/, {
+    message:
+      'Password must contain at least 1 uppercase letter, 1 number, and 1 special character',
   })
-  @IsOptional()
-  @IsEmail({}, { message: 'Invalid email format' })
-  email?: string;
+  password: string;
 
   @ApiPropertyOptional({
     example: 'Mumbai',
