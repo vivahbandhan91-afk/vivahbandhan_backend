@@ -117,6 +117,9 @@ export class Vendor {
   @Column({ nullable: true, length: 100 })
   acConfiguration: string;
 
+  @Column({ nullable: true, length: 20 })
+  cateringFoodType: string | null;
+
   @Column({ type: 'text', nullable: true })
   description: string;
 

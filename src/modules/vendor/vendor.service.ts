@@ -703,6 +703,11 @@ export class VendorService implements OnModuleInit {
       vendor.acConfiguration = dto.acConfiguration ?? dto.ac_configuration;
     }
 
+    if (dto.cateringFoodType !== undefined || dto.catering_food_type !== undefined) {
+      vendor.cateringFoodType =
+        dto.cateringFoodType ?? dto.catering_food_type ?? null;
+    }
+
     const parsedAmenities = this.parseArrayField(
       dto.amenities ?? dto.amenitiesProvided ?? dto.amenities_provided,
     );
@@ -945,6 +950,7 @@ export class VendorService implements OnModuleInit {
       lat,
       lng,
       radiusKm,
+      cateringFoodType,
     } = query;
 
     const queryBuilder = this.vendorRepository.createQueryBuilder('vendor');
@@ -966,6 +972,12 @@ export class VendorService implements OnModuleInit {
 
     if (status) {
       queryBuilder.andWhere('vendor.status = :status', { status });
+    }
+
+    if (cateringFoodType) {
+      queryBuilder.andWhere('vendor.cateringFoodType = :cateringFoodType', {
+        cateringFoodType,
+      });
     }
 
     if (search) {

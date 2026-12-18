@@ -22,6 +22,7 @@ import { CreateLoanEnquiryDto } from './dto/create-loan-enquiry.dto';
 import { UpdateLoanEnquiryDto } from './dto/update-loan-enquiry.dto';
 import { UpdateLoanStatusDto } from './dto/update-loan-status.dto';
 import { QueryLoanEnquiryDto } from './dto/query-loan-enquiry.dto';
+import { UserJwtAuthGuard } from '../../common/guards/user-jwt-auth.guard';
 import { UserOrAdminJwtAuthGuard } from '../../common/guards/user-or-admin-jwt-auth.guard';
 import { AdminJwtAuthGuard } from '../../common/guards/admin-jwt-auth.guard';
 import { Public } from '../../common/decorators/public.decorator';
@@ -77,11 +78,10 @@ export class LoanEnquiryController {
     };
   }
 
-  @UseGuards(UserOrAdminJwtAuthGuard)
-  @ApiBearerAuth('admin-jwt')
+  @UseGuards(UserJwtAuthGuard)
   @ApiBearerAuth('user-jwt')
   @Patch('update/:loanId')
-  @ApiOperation({ summary: 'Update loan enquiry details by loanId (Admin & User accessible)' })
+  @ApiOperation({ summary: 'Update loan enquiry details by loanId (User Only)' })
   @ApiResponse({ status: 200, description: 'Loan enquiry updated successfully' })
   @ApiResponse({ status: 401, description: 'Authentication required' })
   @ApiResponse({ status: 404, description: 'Loan enquiry not found' })

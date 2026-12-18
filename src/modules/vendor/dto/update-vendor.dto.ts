@@ -1,6 +1,7 @@
 import {
   IsBoolean,
   IsEnum,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -9,7 +10,7 @@ import {
   Max,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { VendorBusinessType } from '../../../common/enums/vendor-business-type.enum';
 
 export class UpdateVendorDto {
@@ -187,6 +188,46 @@ export class UpdateVendorDto {
   @IsOptional()
   @IsString()
   ac_configuration?: string;
+
+  @ApiPropertyOptional({
+    example: 'Veg',
+    enum: ['Veg', 'Non-Veg', 'Both'],
+    description: 'Catering food type for caterer vendors: Veg, Non-Veg, or Both',
+  })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const norm = value.trim().toLowerCase().replace(/[\s_-]+/g, '');
+    if (norm === 'veg') return 'Veg';
+    if (norm === 'nonveg') return 'Non-Veg';
+    if (norm === 'both') return 'Both';
+    return value.trim();
+  })
+  @IsString()
+  @IsIn(['Veg', 'Non-Veg', 'Both'], {
+    message: 'cateringFoodType must be one of: Veg, Non-Veg, Both',
+  })
+  cateringFoodType?: string;
+
+  @ApiPropertyOptional({
+    example: 'Veg',
+    enum: ['Veg', 'Non-Veg', 'Both'],
+    description: 'Catering food type (snake_case alias)',
+  })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const norm = value.trim().toLowerCase().replace(/[\s_-]+/g, '');
+    if (norm === 'veg') return 'Veg';
+    if (norm === 'nonveg') return 'Non-Veg';
+    if (norm === 'both') return 'Both';
+    return value.trim();
+  })
+  @IsString()
+  @IsIn(['Veg', 'Non-Veg', 'Both'], {
+    message: 'catering_food_type must be one of: Veg, Non-Veg, Both',
+  })
+  catering_food_type?: string;
 
   @ApiPropertyOptional({
     example: 'Luxury banquet hall with modern interior and grand stage.',

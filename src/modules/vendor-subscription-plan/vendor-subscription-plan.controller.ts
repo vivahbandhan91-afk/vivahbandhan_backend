@@ -22,7 +22,6 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { VendorSubscriptionPlanService } from './vendor-subscription-plan.service';
-import { CreateVendorSubscriptionPlanDto } from './dto/create-vendor-subscription-plan.dto';
 import { UpdateVendorSubscriptionPlanDto } from './dto/update-vendor-subscription-plan.dto';
 import { PurchaseVendorSubscriptionDto } from './dto/purchase-vendor-subscription.dto';
 import { VerifyVendorPaymentDto } from './dto/verify-vendor-payment.dto';
@@ -204,21 +203,6 @@ export class VendorSubscriptionPlanController {
 
   @UseGuards(AdminJwtAuthGuard)
   @ApiBearerAuth('admin-jwt')
-  @Post(['plan/add', 'add', 'create'])
-  @ApiOperation({ summary: 'Create a new vendor subscription plan (Admin Only)' })
-  @ApiResponse({ status: 201, description: 'Subscription plan created successfully' })
-  @ApiResponse({ status: 401, description: 'Admin authentication required' })
-  @ApiResponse({ status: 409, description: 'Subscription plan already exists' })
-  async createPlan(@Body() dto: CreateVendorSubscriptionPlanDto) {
-    const plan = await this.planService.create(dto);
-    return {
-      message: 'Subscription plan created successfully',
-      data: plan,
-    };
-  }
-
-  @UseGuards(AdminJwtAuthGuard)
-  @ApiBearerAuth('admin-jwt')
   @Put(['plan/update/:id', 'update/:id'])
   @ApiOperation({ summary: 'Update vendor subscription plan by ID (Admin Only - PUT)' })
   @ApiResponse({ status: 200, description: 'Subscription plan updated successfully' })
@@ -247,21 +231,6 @@ export class VendorSubscriptionPlanController {
     return {
       message: 'Subscription plan updated successfully',
       data: plan,
-    };
-  }
-
-  @UseGuards(AdminJwtAuthGuard)
-  @ApiBearerAuth('admin-jwt')
-  @Delete(['plan/delete/:id', 'delete/:id'])
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Delete vendor subscription plan by ID (Admin Only)' })
-  @ApiResponse({ status: 200, description: 'Subscription plan deleted successfully' })
-  @ApiResponse({ status: 401, description: 'Admin authentication required' })
-  @ApiResponse({ status: 404, description: 'Subscription plan not found' })
-  async deletePlan(@Param('id', ParseIntPipe) id: number) {
-    await this.planService.remove(id);
-    return {
-      message: 'Subscription plan deleted successfully',
     };
   }
 }

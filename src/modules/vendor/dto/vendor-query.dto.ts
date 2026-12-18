@@ -1,13 +1,14 @@
 import {
   IsBoolean,
   IsEnum,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
   Max,
   Min,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { VendorBusinessType } from '../../../common/enums/vendor-business-type.enum';
 import { VendorStatus } from '../../../common/enums/vendor-status.enum';
@@ -103,4 +104,23 @@ export class VendorQueryDto {
   @IsNumber()
   @Min(0.1)
   radiusKm?: number;
+
+  @ApiPropertyOptional({
+    example: 'Veg',
+    enum: ['Veg', 'Non-Veg', 'Both'],
+    description: 'Filter caterer vendors by food type (Veg, Non-Veg, Both)',
+  })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const norm = value.trim().toLowerCase().replace(/[\s_-]+/g, '');
+    if (norm === 'veg') return 'Veg';
+    if (norm === 'nonveg') return 'Non-Veg';
+    if (norm === 'both') return 'Both';
+    return value.trim();
+  })
+  @IsIn(['Veg', 'Non-Veg', 'Both'], {
+    message: 'cateringFoodType must be one of: Veg, Non-Veg, Both',
+  })
+  cateringFoodType?: string;
 }

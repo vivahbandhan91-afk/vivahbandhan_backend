@@ -36,8 +36,6 @@ import { RegisterVendorDto } from './dto/register-vendor.dto';
 import { LoginVendorDto } from './dto/login-vendor.dto';
 import { LoginVendorOtpDto } from './dto/login-vendor-otp.dto';
 import { VerifyVendorOtpDto } from './dto/verify-vendor-otp.dto';
-import { ForgotPasswordVendorDto } from './dto/forgot-password-vendor.dto';
-import { ResetPasswordVendorDto } from './dto/reset-password-vendor.dto';
 import { ChangeVendorPasswordDto } from './dto/change-vendor-password.dto';
 import { UpdateVendorDto } from './dto/update-vendor.dto';
 import { UpdateVendorStatusDto } from './dto/update-vendor-status.dto';
@@ -95,24 +93,6 @@ export class VendorController {
   @ApiResponse({ status: 200, description: 'OTP verified successfully' })
   verifyOtp(@Body() dto: VerifyVendorOtpDto) {
     return this.vendorService.verifyLoginOtp(dto);
-  }
-
-  @Public()
-  @Post(['forgot-password', 'forgotPassword'])
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Send OTP to reset forgotten vendor password' })
-  @ApiResponse({ status: 200, description: 'Reset password OTP sent' })
-  forgotPassword(@Body() dto: ForgotPasswordVendorDto) {
-    return this.vendorService.forgotPassword(dto);
-  }
-
-  @Public()
-  @Post(['reset-password', 'resetPassword'])
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reset vendor password using OTP' })
-  @ApiResponse({ status: 200, description: 'Password reset successfully' })
-  resetPassword(@Body() dto: ResetPasswordVendorDto) {
-    return this.vendorService.resetPassword(dto);
   }
 
   // ---------------- AUTHENTICATED VENDOR PROFILE & IMAGE UPLOAD ---------------- //
@@ -428,8 +408,7 @@ export class VendorController {
     return this.vendorService.uploadIdDocument(vendorId, file.buffer);
   }
 
-  @UseGuards(VendorOrAdminJwtAuthGuard)
-  @ApiBearerAuth('admin-jwt')
+  @UseGuards(VendorJwtAuthGuard)
   @ApiBearerAuth('vendor-jwt')
   @Patch(['update/:vendorId', 'edit/:vendorId'])
   @UseInterceptors(
@@ -480,10 +459,10 @@ export class VendorController {
 
   @UseGuards(VendorJwtAuthGuard)
   @ApiBearerAuth('vendor-jwt')
-  @Post(['change-password', 'changePassword'])
+  @Post(['change-password', 'changePassword', 'reset-password', 'resetPassword'])
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Change logged-in vendor password' })
-  @ApiResponse({ status: 200, description: 'Password changed successfully' })
+  @ApiOperation({ summary: 'Reset / change logged-in vendor password (newPassword & confirmPassword)' })
+  @ApiResponse({ status: 200, description: 'Password updated successfully' })
   changePassword(
     @CurrentVendor('vendorId') vendorId: string,
     @Body() dto: ChangeVendorPasswordDto,

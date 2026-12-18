@@ -4,11 +4,9 @@ import {
   Get,
   Put,
   Patch,
-  Delete,
   Body,
   Param,
   Query,
-  ParseIntPipe,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -24,13 +22,9 @@ import {
 import { VendorEnquiryService } from './vendor-enquiry.service';
 import { CreateVendorEnquiryDto } from './dto/create-vendor-enquiry.dto';
 import { UpdateVendorEnquiryStatusDto } from './dto/update-vendor-enquiry-status.dto';
-import {
-  AdminQueryVendorEnquiryDto,
-  QueryVendorEnquiryDto,
-} from './dto/query-vendor-enquiry.dto';
+import { QueryVendorEnquiryDto } from './dto/query-vendor-enquiry.dto';
 import { UserJwtAuthGuard } from '../../common/guards/user-jwt-auth.guard';
 import { VendorJwtAuthGuard } from '../../common/guards/vendor-jwt-auth.guard';
-import { AdminJwtAuthGuard } from '../../common/guards/admin-jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { CurrentVendor } from '../../common/decorators/current-vendor.decorator';
 
@@ -194,35 +188,5 @@ export class VendorEnquiryController {
     @Body() dto: UpdateVendorEnquiryStatusDto,
   ) {
     return await this.enquiryService.updateEnquiryStatus(vendorId, id, dto);
-  }
-
-
-  // =========================================================================
-  // 4. ADMIN ENQUIRY MANAGEMENT
-  // =========================================================================
-
-  @UseGuards(AdminJwtAuthGuard)
-  @ApiBearerAuth('admin-jwt')
-  @Get(['admin/all', 'admin/enquiries'])
-  @ApiOperation({
-    summary: 'Admin: View all customer enquiries across all vendors with filters',
-  })
-  @ApiResponse({ status: 200, description: 'List of all vendor enquiries' })
-  @ApiResponse({ status: 401, description: 'Admin authentication required' })
-  async getAdminAllEnquiries(@Query() query: AdminQueryVendorEnquiryDto) {
-    return await this.enquiryService.getAdminAllEnquiries(query);
-  }
-
-  @UseGuards(AdminJwtAuthGuard)
-  @ApiBearerAuth('admin-jwt')
-  @Delete(['admin/:id', 'admin/delete/:id'])
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Admin: Delete an enquiry by ID' })
-  @ApiParam({ name: 'id', example: 1, description: 'Enquiry numeric ID' })
-  @ApiResponse({ status: 200, description: 'Enquiry deleted successfully' })
-  @ApiResponse({ status: 401, description: 'Admin authentication required' })
-  @ApiResponse({ status: 404, description: 'Enquiry not found' })
-  async deleteAdminEnquiry(@Param('id', ParseIntPipe) id: number) {
-    return await this.enquiryService.deleteAdminEnquiry(id);
   }
 }

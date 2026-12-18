@@ -21,7 +21,6 @@ import {
   ApiParam,
 } from '@nestjs/swagger';
 import { UserSubscriptionPlanService } from './user-subscription-plan.service';
-import { CreateUserSubscriptionPlanDto } from './dto/create-user-subscription-plan.dto';
 import { UpdateUserSubscriptionPlanDto } from './dto/update-user-subscription-plan.dto';
 import { PurchaseUserSubscriptionDto } from './dto/purchase-user-subscription.dto';
 import { VerifyPaymentDto } from './dto/verify-payment.dto';
@@ -198,28 +197,8 @@ export class UserSubscriptionPlanController {
   }
 
   // =========================================================================
-  // 4. ADMIN PLAN MANAGEMENT (CRUD)
+  // 4. ADMIN PLAN MANAGEMENT (UPDATE ONLY)
   // =========================================================================
-
-  @UseGuards(AdminJwtAuthGuard)
-  @ApiBearerAuth('admin-jwt')
-  @Post(['plan/add', 'add'])
-  @ApiOperation({
-    summary: 'Create a new user subscription plan with feature limits (Admin Only)',
-  })
-  @ApiResponse({
-    status: 201,
-    description: 'Subscription plan created successfully',
-  })
-  @ApiResponse({ status: 401, description: 'Admin authentication required' })
-  @ApiResponse({ status: 409, description: 'Subscription plan already exists' })
-  async createPlan(@Body() dto: CreateUserSubscriptionPlanDto) {
-    const plan = await this.planService.create(dto);
-    return {
-      message: 'Subscription plan created successfully',
-      data: plan,
-    };
-  }
 
   @UseGuards(AdminJwtAuthGuard)
   @ApiBearerAuth('admin-jwt')
@@ -256,22 +235,6 @@ export class UserSubscriptionPlanController {
     return {
       message: 'Subscription plan updated successfully',
       data: plan,
-    };
-  }
-
-  @UseGuards(AdminJwtAuthGuard)
-  @ApiBearerAuth('admin-jwt')
-  @Delete(['plan/delete/:id', 'delete/:id'])
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Delete user subscription plan by ID (Admin Only)' })
-  @ApiResponse({
-    status: 200,
-    description: 'Subscription plan deleted successfully',
-  })
-  async deletePlan(@Param('id', ParseIntPipe) id: number) {
-    await this.planService.remove(id);
-    return {
-      message: 'Subscription plan deleted successfully',
     };
   }
 }
