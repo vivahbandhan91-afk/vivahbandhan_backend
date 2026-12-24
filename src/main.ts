@@ -1,3 +1,5 @@
+process.env.TZ = 'UTC';
+
 import { NestFactory } from '@nestjs/core';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';

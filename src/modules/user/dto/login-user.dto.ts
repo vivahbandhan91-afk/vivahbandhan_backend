@@ -1,14 +1,40 @@
-import { IsNotEmpty, IsString } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 
 export class LoginUserDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: '9876543210',
-    description: 'Registered phone number',
+    description: 'Registered phone number (provide phone, email, or identifier)',
   })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
-  @IsNotEmpty({ message: 'Phone number is required' })
-  phone: string;
+  phone?: string;
+
+  @ApiPropertyOptional({
+    example: 'rahul@gmail.com',
+    description: 'Registered email address (provide phone, email, or identifier)',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string'
+      ? value.trim() === ''
+        ? undefined
+        : value.trim().toLowerCase()
+      : value,
+  )
+  @IsEmail({}, { message: 'Invalid email address' })
+  email?: string;
+
+  @ApiPropertyOptional({
+    example: 'rahul@gmail.com',
+    description: 'Registered phone number or email address',
+  })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  identifier?: string;
 
   @ApiProperty({
     example: 'Password@123',

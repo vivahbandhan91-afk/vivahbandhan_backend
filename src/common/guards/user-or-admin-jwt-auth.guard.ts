@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -11,6 +12,7 @@ import { JwtService } from '@nestjs/jwt';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { User } from '../../modules/user/entities/user.entity';
 import { Admin } from '../../modules/admin/entities/admin.entity';
+import { ProfileStatus } from '../enums/profile-status.enum';
 
 @Injectable()
 export class UserOrAdminJwtAuthGuard implements CanActivate {
@@ -65,14 +67,19 @@ export class UserOrAdminJwtAuthGuard implements CanActivate {
         const userRepo = this.dataSource.getRepository(User);
         const user = await userRepo.findOne({ where: { userId } });
 
-        if (user && user.isActive) {
+        if (user) {
+          if (user.profile_status === ProfileStatus.BLOCKED || !user.isActive) {
+            throw new ForbiddenException(
+              'Your account has been blocked by the administrator. Please contact support@kalyanutsav.com.',
+            );
+          }
           request.user = user;
           (request as any).authActorType = 'user';
           return true;
         }
       }
     } catch (e: any) {
-      if (e instanceof UnauthorizedException) {
+      if (e instanceof UnauthorizedException || e instanceof ForbiddenException) {
         throw e;
       }
       // Continue to Admin verification if not a user token

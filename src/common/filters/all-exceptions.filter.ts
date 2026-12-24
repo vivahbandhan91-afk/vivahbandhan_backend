@@ -20,6 +20,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Internal server error';
     let error = 'Internal Server Error';
+    let extraFields: Record<string, any> = {};
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -27,6 +28,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (typeof res === 'object' && res !== null) {
         message = res.message || exception.message;
         error = res.error || exception.name;
+        const { message: _m, error: _e, statusCode: _s, success: _ok, ...rest } = res;
+        extraFields = rest;
       } else {
         message = res || exception.message;
       }
@@ -39,6 +42,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       success: false,
       error,
       message,
+      ...extraFields,
       path: request.url,
     });
   }

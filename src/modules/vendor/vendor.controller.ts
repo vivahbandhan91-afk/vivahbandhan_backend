@@ -9,6 +9,7 @@ import {
   Delete,
   Param,
   Query,
+  Req,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -36,6 +37,9 @@ import { RegisterVendorDto } from './dto/register-vendor.dto';
 import { LoginVendorDto } from './dto/login-vendor.dto';
 import { LoginVendorOtpDto } from './dto/login-vendor-otp.dto';
 import { VerifyVendorOtpDto } from './dto/verify-vendor-otp.dto';
+import { ForgotPasswordVendorDto } from './dto/forgot-password-vendor.dto';
+import { VerifyForgotPasswordVendorDto } from './dto/verify-forgot-password-vendor.dto';
+import { ResetPasswordVendorDto } from './dto/reset-password-vendor.dto';
 import { ChangeVendorPasswordDto } from './dto/change-vendor-password.dto';
 import { UpdateVendorDto } from './dto/update-vendor.dto';
 import { UpdateVendorStatusDto } from './dto/update-vendor-status.dto';
@@ -50,6 +54,11 @@ import { AdminJwtAuthGuard } from '../../common/guards/admin-jwt-auth.guard';
 import { CurrentVendor } from '../../common/decorators/current-vendor.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
+import { Throttle } from '@nestjs/throttler';
+import {
+  IMAGE_OR_PDF_UPLOAD_OPTIONS,
+  IMAGE_UPLOAD_OPTIONS,
+} from '../../common/utils/file-upload.util';
 
 @ApiTags('Vendor Management & Auth API')
 @Controller('vendor')
@@ -68,6 +77,7 @@ export class VendorController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Vendor login with phone & password' })
@@ -78,6 +88,7 @@ export class VendorController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post(['login/mobile', 'loginOtp'])
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send login OTP to vendor phone number' })
@@ -87,12 +98,43 @@ export class VendorController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post(['verify-otp', 'verifyLoginOtp'])
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Verify vendor login OTP and get access token' })
   @ApiResponse({ status: 200, description: 'OTP verified successfully' })
   verifyOtp(@Body() dto: VerifyVendorOtpDto) {
     return this.vendorService.verifyLoginOtp(dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post(['forgot-password', 'forgotPassword'])
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send OTP to reset forgotten vendor password' })
+  @ApiResponse({ status: 200, description: 'Reset password OTP sent' })
+  forgotPassword(@Body() dto: ForgotPasswordVendorDto) {
+    return this.vendorService.forgotPassword(dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post(['verify-forgot-password-otp', 'verifyForgotPasswordOtp'])
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify forgot password OTP before setting new password' })
+  @ApiResponse({ status: 200, description: 'OTP verified successfully' })
+  verifyForgotPasswordOtp(@Body() dto: VerifyForgotPasswordVendorDto) {
+    return this.vendorService.verifyForgotPasswordOtp(dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post(['reset-password', 'resetPassword'])
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset vendor password using OTP, newPassword & confirmPassword' })
+  @ApiResponse({ status: 200, description: 'Password reset successfully' })
+  resetPassword(@Body() dto: ResetPasswordVendorDto) {
+    return this.vendorService.resetPassword(dto);
   }
 
   // ---------------- AUTHENTICATED VENDOR PROFILE & IMAGE UPLOAD ---------------- //
@@ -109,7 +151,7 @@ export class VendorController {
   @UseGuards(VendorJwtAuthGuard)
   @ApiBearerAuth('vendor-jwt')
   @Post(['profile-image', 'profileImage', 'upload-image', 'uploadImage', 'uploadProfileImage'])
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload / update logged-in vendor profile image (POST)' })
   @ApiBody({
@@ -139,7 +181,7 @@ export class VendorController {
   @UseGuards(VendorJwtAuthGuard)
   @ApiBearerAuth('vendor-jwt')
   @Patch(['profile-image', 'profileImage', 'upload-image', 'uploadImage', 'uploadProfileImage'])
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload / update logged-in vendor profile image (PATCH alias)' })
   @ApiBody({
@@ -169,7 +211,7 @@ export class VendorController {
   @UseGuards(VendorJwtAuthGuard)
   @ApiBearerAuth('vendor-jwt')
   @Post(['id-document', 'idVerificationDocument', 'upload-id-document', 'uploadIdDocument'])
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload / update logged-in vendor ID Verification Document' })
   @ApiBody({
@@ -201,7 +243,7 @@ export class VendorController {
   @UseGuards(VendorJwtAuthGuard)
   @ApiBearerAuth('vendor-jwt')
   @Post(['gallery-images', 'gallery', 'upload-gallery', 'photos', 'upload-photos', 'images'])
-  @UseInterceptors(FilesInterceptor('files', 8))
+  @UseInterceptors(FilesInterceptor('files', 8, IMAGE_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary: 'Upload up to 8 gallery / portfolio pictures for logged-in vendor',
@@ -249,7 +291,7 @@ export class VendorController {
   @UseGuards(VendorJwtAuthGuard)
   @ApiBearerAuth('vendor-jwt')
   @Patch(['gallery-images', 'gallery', 'upload-gallery', 'photos', 'upload-photos', 'images'])
-  @UseInterceptors(FilesInterceptor('files', 8))
+  @UseInterceptors(FilesInterceptor('files', 8, IMAGE_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload up to 8 gallery pictures for logged-in vendor (PATCH alias)' })
   patchGalleryImages(
@@ -284,7 +326,7 @@ export class VendorController {
   @UseGuards(AdminJwtAuthGuard)
   @ApiBearerAuth('admin-jwt')
   @Post(['admin/gallery-images/:vendorId', ':vendorId/gallery-images'])
-  @UseInterceptors(FilesInterceptor('files', 8))
+  @UseInterceptors(FilesInterceptor('files', 8, IMAGE_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload up to 8 gallery pictures for a vendor by ID (Admin Only)' })
   uploadVendorGalleryImagesByAdmin(
@@ -301,16 +343,19 @@ export class VendorController {
   @ApiBearerAuth('vendor-jwt')
   @Patch(['update', 'edit', 'profile'])
   @UseInterceptors(
-    FileFieldsInterceptor([
-      { name: 'file', maxCount: 1 },
-      { name: 'profileImage', maxCount: 1 },
-      { name: 'idDocument', maxCount: 1 },
-      { name: 'idVerificationDocument', maxCount: 1 },
-      { name: 'idFile', maxCount: 1 },
-      { name: 'galleryImages', maxCount: 8 },
-      { name: 'galleryFiles', maxCount: 8 },
-      { name: 'photos', maxCount: 8 },
-    ]),
+    FileFieldsInterceptor(
+      [
+        { name: 'file', maxCount: 1 },
+        { name: 'profileImage', maxCount: 1 },
+        { name: 'idDocument', maxCount: 1 },
+        { name: 'idVerificationDocument', maxCount: 1 },
+        { name: 'idFile', maxCount: 1 },
+        { name: 'galleryImages', maxCount: 8 },
+        { name: 'galleryFiles', maxCount: 8 },
+        { name: 'photos', maxCount: 8 },
+      ],
+      IMAGE_OR_PDF_UPLOAD_OPTIONS,
+    ),
   )
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiOperation({ summary: 'Update logged-in vendor details, profile image & ID document' })
@@ -350,7 +395,7 @@ export class VendorController {
   @ApiBearerAuth('admin-jwt')
   @ApiBearerAuth('vendor-jwt')
   @Post(['profile-image/:vendorId', 'profileImage/:vendorId', 'upload-image/:vendorId', 'uploadImage/:vendorId'])
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload / update vendor profile image by vendorId (Admin & Vendor)' })
   @ApiBody({
@@ -381,7 +426,7 @@ export class VendorController {
   @ApiBearerAuth('admin-jwt')
   @ApiBearerAuth('vendor-jwt')
   @Post(['id-document/:vendorId', 'idVerificationDocument/:vendorId', 'upload-id-document/:vendorId'])
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload / update vendor ID verification document by vendorId (Admin & Vendor)' })
   @ApiBody({
@@ -412,16 +457,19 @@ export class VendorController {
   @ApiBearerAuth('vendor-jwt')
   @Patch(['update/:vendorId', 'edit/:vendorId'])
   @UseInterceptors(
-    FileFieldsInterceptor([
-      { name: 'file', maxCount: 1 },
-      { name: 'profileImage', maxCount: 1 },
-      { name: 'idDocument', maxCount: 1 },
-      { name: 'idVerificationDocument', maxCount: 1 },
-      { name: 'idFile', maxCount: 1 },
-      { name: 'galleryImages', maxCount: 8 },
-      { name: 'galleryFiles', maxCount: 8 },
-      { name: 'photos', maxCount: 8 },
-    ]),
+    FileFieldsInterceptor(
+      [
+        { name: 'file', maxCount: 1 },
+        { name: 'profileImage', maxCount: 1 },
+        { name: 'idDocument', maxCount: 1 },
+        { name: 'idVerificationDocument', maxCount: 1 },
+        { name: 'idFile', maxCount: 1 },
+        { name: 'galleryImages', maxCount: 8 },
+        { name: 'galleryFiles', maxCount: 8 },
+        { name: 'photos', maxCount: 8 },
+      ],
+      IMAGE_OR_PDF_UPLOAD_OPTIONS,
+    ),
   )
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiOperation({ summary: 'Update vendor profile by vendorId' })
@@ -459,9 +507,9 @@ export class VendorController {
 
   @UseGuards(VendorJwtAuthGuard)
   @ApiBearerAuth('vendor-jwt')
-  @Post(['change-password', 'changePassword', 'reset-password', 'resetPassword'])
+  @Post(['change-password', 'changePassword'])
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reset / change logged-in vendor password (newPassword & confirmPassword)' })
+  @ApiOperation({ summary: 'Change logged-in vendor password (currentPassword & newPassword)' })
   @ApiResponse({ status: 200, description: 'Password updated successfully' })
   changePassword(
     @CurrentVendor('vendorId') vendorId: string,
@@ -479,8 +527,8 @@ export class VendorController {
       'Get all vendors with pagination & filtering (supports ?business_type=...&city=...&page=1&limit=10, or returns all if page & limit are omitted)',
   })
   @ApiResponse({ status: 200, description: 'Vendors retrieved successfully' })
-  getVendors(@Query() query: VendorQueryDto) {
-    return this.vendorService.getVendors(query);
+  getVendors(@Query() query: VendorQueryDto, @Req() req: any) {
+    return this.vendorService.getVendors(query, req?.headers?.authorization);
   }
 
   // ---------------- HALL VENDORS DIRECTORY API ---------------- //
@@ -503,8 +551,12 @@ export class VendorController {
     status: 200,
     description: 'Hall vendors retrieved successfully',
   })
-  getHallVendors(@Query() query: VendorQueryDto) {
-    return this.vendorService.getVendorsByBusinessType(VendorBusinessType.HALL, query);
+  getHallVendors(@Query() query: VendorQueryDto, @Req() req: any) {
+    return this.vendorService.getVendorsByBusinessType(
+      VendorBusinessType.HALL,
+      query,
+      req?.headers?.authorization,
+    );
   }
 
   @Public()
@@ -532,8 +584,13 @@ export class VendorController {
   getVendorsByBusinessType(
     @Param('businessType') businessType: string,
     @Query() query: VendorQueryDto,
+    @Req() req: any,
   ) {
-    return this.vendorService.getVendorsByBusinessType(businessType, query);
+    return this.vendorService.getVendorsByBusinessType(
+      businessType,
+      query,
+      req?.headers?.authorization,
+    );
   }
 
   @Public()
@@ -541,8 +598,11 @@ export class VendorController {
   @ApiOperation({ summary: 'Get vendor details by vendorId' })
   @ApiResponse({ status: 200, description: 'Vendor retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Vendor not found' })
-  getVendorById(@Param('vendorId') vendorId: string) {
-    return this.vendorService.getVendorById(vendorId);
+  getVendorById(@Param('vendorId') vendorId: string, @Req() req: any) {
+    return this.vendorService.getVendorById(
+      vendorId,
+      req?.headers?.authorization,
+    );
   }
 
   @UseGuards(VendorOrAdminJwtAuthGuard)

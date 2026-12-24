@@ -8,7 +8,7 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThan, DataSource } from 'typeorm';
+import { Repository, LessThan, MoreThan, DataSource } from 'typeorm';
 import { UserSubscriptionPlan } from './entities/user-subscription-plan.entity';
 import {
   UserSubscription,
@@ -370,7 +370,7 @@ export class UserSubscriptionPlanService implements OnModuleInit {
         duration: 30,
         features: [
           'Short Name Display (DOB Hidden)',
-          'Send up to 100 Interests / Month (5 daily)',
+          'Send up to 150 Interests / Month (5 daily)',
           '1 Profile Photo Allowed',
           'Matchmaking Compatibility Score',
           'View up to 25 Profile Visitors',
@@ -662,15 +662,29 @@ export class UserSubscriptionPlanService implements OnModuleInit {
       };
     }
 
+    const now = new Date();
+    const existingActive = await this.subscriptionRepository.findOne({
+      where: {
+        userId,
+        status: UserSubscriptionStatus.ACTIVE,
+        expiryDate: MoreThan(now),
+      },
+      order: { expiryDate: 'DESC' },
+    });
+
     // Mark previous active subscriptions as expired
     await this.subscriptionRepository.update(
       { userId, status: UserSubscriptionStatus.ACTIVE },
       { status: UserSubscriptionStatus.EXPIRED },
     );
 
-    const startDate = new Date();
+    const startDate = now;
+    const baseExpiryDate =
+      existingActive && existingActive.expiryDate > now
+        ? new Date(existingActive.expiryDate)
+        : now;
     const expiryDate = new Date(
-      startDate.getTime() + subscription.durationDays * 24 * 60 * 60 * 1000,
+      baseExpiryDate.getTime() + subscription.durationDays * 24 * 60 * 60 * 1000,
     );
 
     subscription.status = UserSubscriptionStatus.ACTIVE;
@@ -786,7 +800,7 @@ export class UserSubscriptionPlanService implements OnModuleInit {
         featureConfig: baseConfig,
         features: [
           'Short Name Display (DOB Hidden)',
-          'Send up to 100 Interests / Month (5 daily)',
+          'Send up to 150 Interests / Month (5 daily)',
           '1 Profile Photo Allowed',
           'Matchmaking Compatibility Score',
           'View up to 25 Profile Visitors',

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -22,6 +23,9 @@ import { LoginUserDto } from './dto/login-user.dto';
 import { LoginOtpDto } from './dto/login-otp.dto';
 import { VerifyLoginOtpDto } from './dto/verify-login-otp.dto';
 import { ChangeUserPasswordDto } from './dto/change-user-password.dto';
+import { ForgotPasswordUserDto } from './dto/forgot-password-user.dto';
+import { VerifyForgotPasswordOtpDto } from './dto/verify-forgot-password-otp.dto';
+import { ResetPasswordUserDto } from './dto/reset-password-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserQueryDto } from './dto/user-query.dto';
 import { ProfileStatus } from '../../common/enums/profile-status.enum';
@@ -226,6 +230,15 @@ export class UserService {
       throw new ConflictException('Phone number already registered');
     }
 
+    if (body.email) {
+      const existingEmail = await this.userRepository.findOne({
+        where: { email: body.email.toLowerCase() },
+      });
+      if (existingEmail) {
+        throw new ConflictException('Email address already registered');
+      }
+    }
+
     // Auto calculate age strictly from dateOfBirth
     if (!body.dateOfBirth) {
       throw new BadRequestException('Date of birth is required');
@@ -267,7 +280,7 @@ export class UserService {
       relation: null,
       livingWith: null,
       incomeCurrency: 'INR',
-      email: null,
+      email: body.email ? body.email.toLowerCase() : null,
       isActive: true,
       profile_status: ProfileStatus.UNVERIFIED,
     });
@@ -279,23 +292,51 @@ export class UserService {
     };
   }
 
+  private ensureUserNotBlocked(user: User): void {
+    if (user.profile_status === ProfileStatus.BLOCKED || !user.isActive) {
+      throw new ForbiddenException(
+        'Your account has been blocked by the administrator. Please contact support@kalyanutsav.com.',
+      );
+    }
+  }
+
   /**
-   * User login with phone & password
+   * User login with phone or email & password
    */
-  async login({ phone, password }: LoginUserDto) {
-    const user = await this.userRepository.findOne({
-      where: { phone },
-    });
+  async login(dto: LoginUserDto) {
+    const rawEmail = dto.email?.trim().toLowerCase();
+    const rawPhone = dto.phone?.trim();
+    const rawIdentifier = dto.identifier?.trim();
+
+    let user: User | null = null;
+
+    if (rawEmail) {
+      user = await this.userRepository.findOne({ where: { email: rawEmail } });
+    } else if (rawPhone) {
+      user = await this.userRepository.findOne({ where: { phone: rawPhone } });
+    } else if (rawIdentifier) {
+      if (rawIdentifier.includes('@')) {
+        user = await this.userRepository.findOne({
+          where: { email: rawIdentifier.toLowerCase() },
+        });
+      } else {
+        user = await this.userRepository.findOne({
+          where: { phone: rawIdentifier },
+        });
+      }
+    } else {
+      throw new BadRequestException(
+        'Please provide phone number or email address to login',
+      );
+    }
 
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    if (!user.isActive) {
-      throw new UnauthorizedException('User account has been deactivated');
-    }
+    this.ensureUserNotBlocked(user);
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    const isMatch = await bcrypt.compare(dto.password, user.password);
     if (!isMatch) {
       throw new UnauthorizedException('Invalid credentials');
     }
@@ -364,6 +405,13 @@ export class UserService {
    * Change user password
    */
   async changePassword(userId: string, dto: ChangeUserPasswordDto) {
+    const currentPass = dto.currentPassword ?? dto.oldPassword;
+    if (!currentPass || !currentPass.trim()) {
+      throw new BadRequestException(
+        'Please provide currentPassword or oldPassword for verification',
+      );
+    }
+
     const user = await this.userRepository.findOne({
       where: { userId },
     });
@@ -372,10 +420,108 @@ export class UserService {
       throw new NotFoundException('User not found');
     }
 
+    const isPasswordValid = await bcrypt.compare(currentPass, user.password);
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+
     user.password = await bcrypt.hash(dto.newPassword, 10);
     await this.userRepository.save(user);
 
     return true;
+  }
+
+  /**
+   * Send Forgot Password OTP to User mobile number
+   */
+  async forgotPassword({ phone }: ForgotPasswordUserDto) {
+    const user = await this.userRepository.findOne({ where: { phone } });
+
+    if (!user) {
+      throw new NotFoundException('User not found with this mobile number');
+    }
+
+    this.ensureUserNotBlocked(user);
+
+    const otp = Math.floor(1000 + Math.random() * 9000).toString();
+    const expiry = new Date(Date.now() + 5 * 60 * 1000);
+
+    user.loginNonce = otp;
+    user.loginNonceExpiry = expiry;
+    await this.userRepository.save(user);
+
+    const smsSent = await this.smsService.sendOtp(phone, otp, 5);
+    if (!smsSent) {
+      throw new ServiceUnavailableException(
+        'Failed to send OTP SMS. Please try again in a moment.',
+      );
+    }
+
+    return {
+      message: 'Reset password OTP sent successfully to registered mobile number',
+    };
+  }
+
+  /**
+   * Verify Forgot Password OTP before showing new/confirm password inputs
+   */
+  async verifyForgotPasswordOtp({ phone, otp }: VerifyForgotPasswordOtpDto) {
+    const user = await this.userRepository.findOne({ where: { phone } });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    this.ensureUserNotBlocked(user);
+
+    if (!user.loginNonce || user.loginNonce !== String(otp).trim()) {
+      throw new BadRequestException('Invalid OTP');
+    }
+
+    if (!user.loginNonceExpiry || new Date() > new Date(user.loginNonceExpiry)) {
+      throw new BadRequestException('OTP expired');
+    }
+
+    return {
+      message: 'OTP verified successfully',
+      verified: true,
+    };
+  }
+
+  /**
+   * Reset User password using OTP + newPassword + confirmPassword
+   */
+  async resetPassword(dto: ResetPasswordUserDto) {
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException(
+        'New password and confirm password do not match',
+      );
+    }
+
+    const user = await this.userRepository.findOne({ where: { phone: dto.phone } });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    this.ensureUserNotBlocked(user);
+
+    if (!user.loginNonce || user.loginNonce !== String(dto.otp).trim()) {
+      throw new BadRequestException('Invalid OTP');
+    }
+
+    if (!user.loginNonceExpiry || new Date() > new Date(user.loginNonceExpiry)) {
+      throw new BadRequestException('OTP expired');
+    }
+
+    user.password = await bcrypt.hash(dto.newPassword, 10);
+    user.loginNonce = null;
+    user.loginNonceExpiry = null;
+    await this.userRepository.save(user);
+
+    return {
+      message: 'Password reset successfully',
+    };
   }
 
   /**
@@ -387,6 +533,8 @@ export class UserService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+
+    this.ensureUserNotBlocked(user);
 
     const otp = Math.floor(1000 + Math.random() * 9000).toString(); // 4-digit OTP
     const expiry = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes
@@ -417,6 +565,8 @@ export class UserService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+
+    this.ensureUserNotBlocked(user);
 
     if (!user.loginNonce || user.loginNonce !== String(otp).trim()) {
       throw new BadRequestException('Invalid OTP');
@@ -606,23 +756,60 @@ export class UserService {
       user.profilePhoto = uploadResult.secure_url;
     }
 
-    // Apply allowed body fields
+    // Apply allowed body fields (supporting clearing optional fields with "" or null)
+    const clearableFields = new Set([
+      'last_name',
+      'motherTongue',
+      'religion',
+      'caste',
+      'subCaste',
+      'horoscope',
+      'foodPreference',
+      'smokingDrinkingHabit',
+      'fitnessRoutine',
+      'facebookLink',
+      'instagramLink',
+      'education',
+      'educationInstitute',
+      'profession',
+      'city',
+      'state',
+      'aboutMe',
+      'relativeName',
+      'relation',
+      'livingWith',
+      'living_with',
+      'living with',
+    ]);
+
     Object.keys(body).forEach((key) => {
-      if (body[key] !== undefined && body[key] !== null && body[key] !== '') {
-        if (key === 'dateOfBirth') {
-          user.dateOfBirth = new Date(body.dateOfBirth);
-          const autoAge = this.calculateAge(body.dateOfBirth);
-          if (autoAge < 18) {
-            throw new BadRequestException('User must be at least 18 years old');
+      const val = body[key];
+      if (val === undefined) return;
+
+      if (val === null || val === '') {
+        if (clearableFields.has(key)) {
+          if (key === 'livingWith' || key === 'living_with' || key === 'living with') {
+            user.livingWith = null;
+          } else {
+            user[key] = null;
           }
-          user.age = autoAge;
-        } else if (key === 'livingWith' || key === 'living_with' || key === 'living with') {
-          user.livingWith = String(body[key]).trim();
-        } else if (key === 'incomeCurrency') {
-          user.incomeCurrency = String(body[key]).trim().toUpperCase();
-        } else {
-          user[key] = body[key];
         }
+        return;
+      }
+
+      if (key === 'dateOfBirth') {
+        user.dateOfBirth = new Date(body.dateOfBirth);
+        const autoAge = this.calculateAge(body.dateOfBirth);
+        if (autoAge < 18) {
+          throw new BadRequestException('User must be at least 18 years old');
+        }
+        user.age = autoAge;
+      } else if (key === 'livingWith' || key === 'living_with' || key === 'living with') {
+        user.livingWith = String(val).trim();
+      } else if (key === 'incomeCurrency') {
+        user.incomeCurrency = String(val).trim().toUpperCase();
+      } else {
+        user[key] = val;
       }
     });
 

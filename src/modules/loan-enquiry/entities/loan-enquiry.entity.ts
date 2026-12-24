@@ -78,7 +78,7 @@ export class LoanEnquiry {
   @Column({ type: 'text', nullable: true })
   reasonForLoan?: string;
 
-  @Column({ length: 20 })
+  @Column({ length: 255 })
   aadhaarNumber: string;
 
   @Index()

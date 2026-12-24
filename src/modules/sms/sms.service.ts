@@ -1,9 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { DataSource } from 'typeorm';
 
 @Injectable()
-export class SmsService {
+export class SmsService implements OnModuleInit {
   private readonly logger = new Logger(SmsService.name);
+  private readonly OTP_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+  private readonly OTP_MAX_ATTEMPTS = 5;
 
   private readonly entityId: string;
   private readonly senderId: string;
@@ -15,7 +18,10 @@ export class SmsService {
   private readonly password: string;
   private readonly messageType: string;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly dataSource: DataSource,
+  ) {
     this.entityId =
       this.configService.get<string>('sms.entityId') ||
       process.env.AIRTEL_SMS_ENTITY_ID ||
@@ -55,6 +61,55 @@ export class SmsService {
 
     this.logger.log(
       `Airtel DLT SMS Service Initialized [Header: ${this.senderId} | Entity: ${this.entityId} | Template: ${this.templateId}]`,
+    );
+  }
+
+  async onModuleInit() {
+    try {
+      await this.dataSource.query(`
+        CREATE TABLE IF NOT EXISTS otp_rate_limits (
+          phone VARCHAR(20) PRIMARY KEY,
+          attempts INT NOT NULL DEFAULT 1,
+          windowStart DATETIME NOT NULL
+        )
+      `);
+    } catch (err: any) {
+      this.logger.warn(`Could not ensure otp_rate_limits table: ${err.message}`);
+    }
+  }
+
+  private async enforcePersistentOtpRateLimit(cleanPhone: string): Promise<void> {
+    const now = new Date();
+    const rows = await this.dataSource.query(
+      'SELECT attempts, windowStart FROM otp_rate_limits WHERE phone = ?',
+      [cleanPhone],
+    );
+
+    if (rows && rows.length > 0) {
+      const record = rows[0];
+      const windowStart = new Date(record.windowStart);
+      const elapsed = now.getTime() - windowStart.getTime();
+
+      if (elapsed < this.OTP_WINDOW_MS) {
+        if (Number(record.attempts) >= this.OTP_MAX_ATTEMPTS) {
+          throw new HttpException(
+            'Too many OTP requests. Please try again after 15 minutes.',
+            HttpStatus.TOO_MANY_REQUESTS,
+          );
+        }
+        await this.dataSource.query(
+          'UPDATE otp_rate_limits SET attempts = attempts + 1 WHERE phone = ?',
+          [cleanPhone],
+        );
+        return;
+      }
+    }
+
+    await this.dataSource.query(
+      `INSERT INTO otp_rate_limits (phone, attempts, windowStart)
+       VALUES (?, 1, ?)
+       ON DUPLICATE KEY UPDATE attempts = 1, windowStart = VALUES(windowStart)`,
+      [cleanPhone, now],
     );
   }
 
@@ -101,6 +156,8 @@ export class SmsService {
       this.logger.warn(`Invalid phone number provided for OTP: ${phone}`);
       return false;
     }
+
+    await this.enforcePersistentOtpRateLimit(cleanPhone);
 
     const message = this.renderOtpMessage(otp, validMinutes);
     const authHeader = this.getAuthorizationHeader();

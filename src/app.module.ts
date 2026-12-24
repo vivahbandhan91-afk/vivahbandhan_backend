@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import configuration from './config/configuration';
 import { DatabaseModule } from './database/database.module';
 import { AdminModule } from './modules/admin/admin.module';
@@ -23,6 +25,12 @@ import { GeneralEnquiryModule } from './modules/general-enquiry/general-enquiry.
       isGlobal: true,
       load: [configuration],
     }),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 60,
+      },
+    ]),
     DatabaseModule,
     MailModule,
     SmsModule,
@@ -38,6 +46,12 @@ import { GeneralEnquiryModule } from './modules/general-enquiry/general-enquiry.
     VenueBookingScheduleModule,
     VendorEnquiryModule,
     GeneralEnquiryModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
   ],
 })
 export class AppModule {}

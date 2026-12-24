@@ -1,7 +1,23 @@
-import { IsNotEmpty, IsString, Matches, MinLength } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsOptional, IsString, Matches, MinLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class ChangeVendorPasswordDto {
+  @ApiPropertyOptional({
+    example: 'Vendor@12345',
+    description: 'Current password for verification (or use oldPassword)',
+  })
+  @IsOptional()
+  @IsString()
+  currentPassword?: string;
+
+  @ApiPropertyOptional({
+    example: 'Vendor@12345',
+    description: 'Old password for verification (alias for currentPassword)',
+  })
+  @IsOptional()
+  @IsString()
+  oldPassword?: string;
+
   @ApiProperty({
     example: 'NewVendor@12345',
     description:
@@ -16,11 +32,11 @@ export class ChangeVendorPasswordDto {
   })
   newPassword: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 'NewVendor@12345',
-    description: 'Confirm new password (must match newPassword)',
+    description: 'Confirm new password (optional; if provided must match newPassword)',
   })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty({ message: 'Confirm password is required' })
-  confirmPassword: string;
+  confirmPassword?: string;
 }

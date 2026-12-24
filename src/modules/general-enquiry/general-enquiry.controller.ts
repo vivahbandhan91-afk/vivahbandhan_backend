@@ -25,6 +25,7 @@ import { UpdateGeneralEnquiryStatusDto } from './dto/update-general-enquiry-stat
 import { QueryGeneralEnquiryDto } from './dto/query-general-enquiry.dto';
 import { AdminJwtAuthGuard } from '../../common/guards/admin-jwt-auth.guard';
 import { Public } from '../../common/decorators/public.decorator';
+import { Throttle } from '@nestjs/throttler';
 
 @ApiTags('General Enquiries')
 @Controller([
@@ -41,6 +42,7 @@ export class GeneralEnquiryController {
   // =========================================================================
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post(['submit', 'add', 'create', ''])
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({

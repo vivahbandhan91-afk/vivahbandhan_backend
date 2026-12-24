@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -10,6 +11,7 @@ import { DataSource } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { User } from '../../modules/user/entities/user.entity';
+import { ProfileStatus } from '../enums/profile-status.enum';
 
 @Injectable()
 export class UserJwtAuthGuard implements CanActivate {
@@ -86,7 +88,12 @@ export class UserJwtAuthGuard implements CanActivate {
         where: { userId: String(userId) },
       });
 
-      if (user && user.isActive) {
+      if (user) {
+        if (user.profile_status === ProfileStatus.BLOCKED || !user.isActive) {
+          throw new ForbiddenException(
+            'Your account has been blocked by the administrator. Please contact support@kalyanutsav.com.',
+          );
+        }
         request.user = user;
         return true;
       }

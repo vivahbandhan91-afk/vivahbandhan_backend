@@ -1,7 +1,9 @@
 import {
   IsBoolean,
+  IsEmail,
   IsEnum,
   IsIn,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -19,7 +21,9 @@ export class UpdateVendorDto {
     description: 'Vendor / Contact person name',
   })
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @IsNotEmpty({ message: 'Name cannot be empty' })
   @MaxLength(100)
   name?: string;
 
@@ -28,7 +32,9 @@ export class UpdateVendorDto {
     description: 'Business name',
   })
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @IsNotEmpty({ message: 'Business name cannot be empty' })
   @MaxLength(150)
   businessName?: string;
 
@@ -37,7 +43,9 @@ export class UpdateVendorDto {
     description: 'Business name (snake_case alias)',
   })
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @IsNotEmpty({ message: 'Business name cannot be empty' })
   @MaxLength(150)
   business_name?: string;
 
@@ -46,8 +54,25 @@ export class UpdateVendorDto {
     description: 'Vendor contact phone number',
   })
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @IsNotEmpty({ message: 'Phone number cannot be empty' })
   phone?: string;
+
+  @ApiPropertyOptional({
+    example: 'vendor@gmail.com',
+    description: 'Vendor email address (optional)',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string'
+      ? value.trim() === ''
+        ? null
+        : value.trim().toLowerCase()
+      : value,
+  )
+  @IsEmail({}, { message: 'Invalid email format' })
+  email?: string | null;
 
   @ApiPropertyOptional({
     enum: VendorBusinessType,
@@ -63,7 +88,9 @@ export class UpdateVendorDto {
     description: 'Full physical address',
   })
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @IsNotEmpty({ message: 'Address cannot be empty' })
   address?: string;
 
   @ApiPropertyOptional({
@@ -71,7 +98,9 @@ export class UpdateVendorDto {
     description: 'City',
   })
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @IsNotEmpty({ message: 'City cannot be empty' })
   city?: string;
 
   @ApiPropertyOptional({
@@ -79,7 +108,9 @@ export class UpdateVendorDto {
     description: 'State',
   })
   @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
+  @IsNotEmpty({ message: 'State cannot be empty' })
   state?: string;
 
   @ApiPropertyOptional({
@@ -139,55 +170,77 @@ export class UpdateVendorDto {
     description: 'Discount percentage (%)',
   })
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) => {
+    if (value === undefined) return undefined;
+    if (value === null || value === '') return null;
+    return Number(value);
+  })
   @IsNumber({}, { message: 'Discount percentage must be a number' })
   @Min(0, { message: 'Discount cannot be negative' })
   @Max(100, { message: 'Discount cannot exceed 100%' })
-  discountPercentage?: number;
+  discountPercentage?: number | null;
 
   @ApiPropertyOptional({
     example: 10,
     description: 'Discount percentage (snake_case alias)',
   })
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) => {
+    if (value === undefined) return undefined;
+    if (value === null || value === '') return null;
+    return Number(value);
+  })
   @IsNumber({}, { message: 'Discount percentage must be a number' })
-  discount_percentage?: number;
+  discount_percentage?: number | null;
 
   @ApiPropertyOptional({
     example: 500,
     description: 'Venue Capacity in number of guests (optional if type hall)',
   })
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) => {
+    if (value === undefined) return undefined;
+    if (value === null || value === '') return null;
+    return Number(value);
+  })
   @IsNumber({}, { message: 'Venue capacity must be a number' })
   @Min(0)
-  venueCapacity?: number;
+  venueCapacity?: number | null;
 
   @ApiPropertyOptional({
     example: 500,
     description: 'Venue Capacity (snake_case alias)',
   })
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) => {
+    if (value === undefined) return undefined;
+    if (value === null || value === '') return null;
+    return Number(value);
+  })
   @IsNumber({}, { message: 'Venue capacity must be a number' })
-  venue_capacity?: number;
+  venue_capacity?: number | null;
 
   @ApiPropertyOptional({
     example: 'Centralized AC',
     description: 'AC Configuration (e.g. AC, Non-AC, Centralized AC - optional if type hall)',
   })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  acConfiguration?: string;
+  acConfiguration?: string | null;
 
   @ApiPropertyOptional({
     example: 'Centralized AC',
     description: 'AC Configuration (snake_case alias)',
   })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  ac_configuration?: string;
+  ac_configuration?: string | null;
 
   @ApiPropertyOptional({
     example: 'Veg',
@@ -198,6 +251,7 @@ export class UpdateVendorDto {
   @Transform(({ value }) => {
     if (typeof value !== 'string') return value;
     const norm = value.trim().toLowerCase().replace(/[\s_-]+/g, '');
+    if (norm === '') return null;
     if (norm === 'veg') return 'Veg';
     if (norm === 'nonveg') return 'Non-Veg';
     if (norm === 'both') return 'Both';
@@ -218,6 +272,7 @@ export class UpdateVendorDto {
   @Transform(({ value }) => {
     if (typeof value !== 'string') return value;
     const norm = value.trim().toLowerCase().replace(/[\s_-]+/g, '');
+    if (norm === '') return null;
     if (norm === 'veg') return 'Veg';
     if (norm === 'nonveg') return 'Non-Veg';
     if (norm === 'both') return 'Both';
@@ -234,8 +289,11 @@ export class UpdateVendorDto {
     description: 'Vendor service description',
   })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  description?: string;
+  description?: string | null;
 
   @ApiPropertyOptional({
     example: ['Valet Parking', 'Bridal Dressing Room', 'Power Backup', 'In-house DJ'],

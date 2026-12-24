@@ -1,4 +1,5 @@
 import {
+  IsEmail,
   IsEnum,
   IsNotEmpty,
   IsOptional,
@@ -72,6 +73,21 @@ export class RegisterUserDto {
     message: 'Enter a valid 10 digit phone number',
   })
   phone: string;
+
+  @ApiPropertyOptional({
+    example: 'rahul@gmail.com',
+    description: 'Email address (optional, unique, allows email+password login)',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string'
+      ? value.trim() === ''
+        ? undefined
+        : value.trim().toLowerCase()
+      : value,
+  )
+  @IsEmail({}, { message: 'Invalid email address' })
+  email?: string;
 
   @ApiProperty({
     example: 'Password@123',

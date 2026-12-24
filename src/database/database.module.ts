@@ -26,6 +26,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
           username,
           password: configService.get<string>('database.password'),
           database,
+          timezone: 'Z',
           autoLoadEntities: true,
           synchronize: configService.get<boolean>('database.synchronize'),
           logging: configService.get<boolean>('database.logging'),

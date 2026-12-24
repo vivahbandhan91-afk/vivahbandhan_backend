@@ -82,8 +82,11 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({ example: 'Gour' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  subCaste?: string;
+  subCaste?: string | null;
 
   @ApiPropertyOptional({ example: 'Aries / Mesha', description: 'Horoscope / Zodiac / Rashi' })
   @IsOptional()
@@ -129,23 +132,35 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({ example: 'Non-smoker' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  smokingDrinkingHabit?: string;
+  smokingDrinkingHabit?: string | null;
 
   @ApiPropertyOptional({ example: 'Daily Gym' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  fitnessRoutine?: string;
+  fitnessRoutine?: string | null;
 
   @ApiPropertyOptional({ example: 'https://facebook.com/rahul' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  facebookLink?: string;
+  facebookLink?: string | null;
 
   @ApiPropertyOptional({ example: 'https://instagram.com/rahul' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  instagramLink?: string;
+  instagramLink?: string | null;
 
   @ApiPropertyOptional({ enum: MaritalStatus })
   @IsOptional()
@@ -216,35 +231,50 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({ example: 'Suresh Sharma' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  relativeName?: string;
+  relativeName?: string | null;
 
   @ApiPropertyOptional({ example: 'Father' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  relation?: string;
+  relation?: string | null;
 
   @ApiPropertyOptional({
     example: 'With Parents',
     description: 'Living with e.g. With Parents, Alone, With Family, Relatives',
   })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  livingWith?: string;
+  livingWith?: string | null;
 
   @ApiPropertyOptional({
     example: 'With Parents',
     description: 'Alias for livingWith (living_with)',
   })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  living_with?: string;
+  living_with?: string | null;
 
   @ApiPropertyOptional({
     example: 'With Parents',
     description: 'Alias for livingWith ("living with")',
   })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  'living with'?: string;
+  'living with'?: string | null;
 }

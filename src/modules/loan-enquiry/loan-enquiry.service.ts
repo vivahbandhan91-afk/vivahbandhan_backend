@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import * as crypto from 'crypto';
 import {
   LoanEnquiry,
   LoanStatus,
@@ -25,13 +26,73 @@ export class LoanEnquiryService {
     private readonly notificationService: NotificationService,
   ) {}
 
+  private getEncryptionKey(): Buffer {
+    const secret =
+      process.env.AADHAAR_ENCRYPTION_KEY ||
+      process.env.JWT_ADMIN_SECRET ||
+      'vivah_bandhan_aadhaar_secret_2026';
+    return crypto.createHash('sha256').update(secret).digest();
+  }
+
+  private encryptAadhaar(raw: string): string {
+    const clean = String(raw).replace(/\D/g, '');
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv(
+      'aes-256-gcm',
+      this.getEncryptionKey(),
+      iv,
+    );
+    const encrypted = Buffer.concat([
+      cipher.update(clean, 'utf8'),
+      cipher.final(),
+    ]);
+    const tag = cipher.getAuthTag();
+    return `enc:v1:${iv.toString('hex')}:${tag.toString('hex')}:${encrypted.toString('hex')}`;
+  }
+
+  private decryptAadhaar(stored: string): string {
+    if (!stored) return '';
+    if (!stored.startsWith('enc:v1:')) return stored;
+    try {
+      const parts = stored.split(':');
+      if (parts.length !== 5) return '';
+      const iv = Buffer.from(parts[2], 'hex');
+      const tag = Buffer.from(parts[3], 'hex');
+      const encrypted = Buffer.from(parts[4], 'hex');
+      const decipher = crypto.createDecipheriv(
+        'aes-256-gcm',
+        this.getEncryptionKey(),
+        iv,
+      );
+      decipher.setAuthTag(tag);
+      return Buffer.concat([
+        decipher.update(encrypted),
+        decipher.final(),
+      ]).toString('utf8');
+    } catch {
+      return '';
+    }
+  }
+
+  private maskAadhaar(stored?: string): string | null {
+    if (!stored) return null;
+    const plain = this.decryptAadhaar(stored);
+    const digits = plain.replace(/\D/g, '');
+    if (digits.length < 4) return 'XXXX XXXX XXXX';
+    const last4 = digits.slice(-4);
+    return `XXXX XXXX ${last4}`;
+  }
+
   /**
-   * Helper to strip internal database id and return public enquiry payload
+   * Helper to strip internal database id and mask Aadhaar in API responses
    */
   private formatEnquiry(enquiry: LoanEnquiry | null): any {
     if (!enquiry) return null;
     const { id, ...rest } = enquiry;
-    return rest;
+    return {
+      ...rest,
+      aadhaarNumber: this.maskAadhaar(rest.aadhaarNumber),
+    };
   }
 
   /**
@@ -43,6 +104,7 @@ export class LoanEnquiryService {
 
     const enquiry = this.loanRepository.create({
       ...dto,
+      aadhaarNumber: this.encryptAadhaar(dto.aadhaarNumber),
       loanId,
       status: dto.status || LoanStatus.NEW,
     });
@@ -188,9 +250,14 @@ export class LoanEnquiryService {
   async update(loanId: string, dto: UpdateLoanEnquiryDto): Promise<any> {
     const enquiry = await this.getEntityByLoanId(loanId);
 
-    Object.assign(enquiry, dto);
+    const payload: Partial<LoanEnquiry> = { ...dto };
+    if (dto.aadhaarNumber) {
+      payload.aadhaarNumber = this.encryptAadhaar(dto.aadhaarNumber);
+    }
 
-    await this.loanRepository.update({ id: enquiry.id }, dto);
+    Object.assign(enquiry, payload);
+
+    await this.loanRepository.update({ id: enquiry.id }, payload);
 
     return this.formatEnquiry(enquiry);
   }

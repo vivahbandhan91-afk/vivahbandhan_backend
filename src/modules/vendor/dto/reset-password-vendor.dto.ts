@@ -40,6 +40,14 @@ export class ResetPasswordVendorDto {
   })
   newPassword: string;
 
+  @ApiProperty({
+    example: 'NewPassword@123',
+    description: 'Confirm new password (must match newPassword)',
+  })
+  @IsString()
+  @IsNotEmpty({ message: 'Confirm password is required' })
+  confirmPassword: string;
+
   @ApiPropertyOptional({
     enum: VendorBusinessType,
     example: VendorBusinessType.HALL,

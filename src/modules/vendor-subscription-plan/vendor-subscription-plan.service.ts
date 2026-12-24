@@ -447,8 +447,23 @@ export class VendorSubscriptionPlanService implements OnModuleInit {
     if (cfOrder.order_status === 'PAID') {
       const now = new Date();
       const durationDays = subscription.durationDays || 30;
+
+      const existingActive = await this.subscriptionRepository.findOne({
+        where: {
+          vendorId: subscription.vendorId,
+          status: VendorSubscriptionStatus.ACTIVE,
+          paymentStatus: VendorPaymentStatus.PAID,
+          expiryDate: MoreThan(now),
+        },
+        order: { expiryDate: 'DESC' },
+      });
+
+      const baseExpiryDate =
+        existingActive && existingActive.expiryDate > now
+          ? new Date(existingActive.expiryDate)
+          : now;
       const expiryDate = new Date(
-        now.getTime() + durationDays * 24 * 60 * 60 * 1000,
+        baseExpiryDate.getTime() + durationDays * 24 * 60 * 60 * 1000,
       );
 
       const successfulPayment = payments?.find(

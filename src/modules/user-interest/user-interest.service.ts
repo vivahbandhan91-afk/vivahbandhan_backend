@@ -25,8 +25,9 @@ import { NotificationType } from '../notification/entities/user-notification.ent
 export class UserInterestService implements OnModuleInit {
   private readonly logger = new Logger(UserInterestService.name);
 
-  // Default Basic 0 (Free Tier) monthly quota
-  private readonly FREE_TIER_MONTHLY_LIMIT = 5;
+  // Default Basic 0 (Free Tier) monthly & daily quota (150/month, 5/day)
+  private readonly FREE_TIER_MONTHLY_LIMIT = 150;
+  private readonly FREE_TIER_DAILY_LIMIT = 5;
 
   constructor(
     @InjectRepository(UserInterest)
@@ -149,18 +150,30 @@ export class UserInterestService implements OnModuleInit {
       };
     }
 
-    // Default Basic 0 Free Plan
+    // Default Basic 0 Free Plan (150/month, 5/day)
     const startOfMonth = this.getStartOfCurrentMonth();
-    const sentCount = await this.interestRepository.count({
-      where: {
-        senderUserId: userId,
-        createdAt: MoreThanOrEqual(startOfMonth),
-        status: Not(InterestStatus.CANCELLED),
-      },
-    });
+    const startOfToday = this.getStartOfToday();
+
+    const [sentCount, sentTodayCount] = await Promise.all([
+      this.interestRepository.count({
+        where: {
+          senderUserId: userId,
+          createdAt: MoreThanOrEqual(startOfMonth),
+          status: Not(InterestStatus.CANCELLED),
+        },
+      }),
+      this.interestRepository.count({
+        where: {
+          senderUserId: userId,
+          createdAt: MoreThanOrEqual(startOfToday),
+          status: Not(InterestStatus.CANCELLED),
+        },
+      }),
+    ]);
 
     const totalAllowed = this.FREE_TIER_MONTHLY_LIMIT;
     const remaining = Math.max(0, totalAllowed - sentCount);
+    const dailyRemaining = Math.max(0, this.FREE_TIER_DAILY_LIMIT - sentTodayCount);
 
     return {
       isPaid: false,
@@ -169,8 +182,11 @@ export class UserInterestService implements OnModuleInit {
       totalAllowed,
       used: sentCount,
       remaining,
+      dailyLimit: this.FREE_TIER_DAILY_LIMIT,
+      dailyUsed: sentTodayCount,
+      dailyRemaining,
       isUnlimited: false,
-      canSend: remaining > 0,
+      canSend: remaining > 0 && dailyRemaining > 0,
     };
   }
 

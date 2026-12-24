@@ -1,4 +1,5 @@
 import {
+  IsEmail,
   IsEnum,
   IsNotEmpty,
   IsOptional,
@@ -8,6 +9,7 @@ import {
   Matches,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { VendorBusinessType } from '../../../common/enums/vendor-business-type.enum';
 
 export class RegisterVendorDto {
@@ -52,6 +54,21 @@ export class RegisterVendorDto {
       'Password must contain at least 1 uppercase letter, 1 number, and 1 special character',
   })
   password: string;
+
+  @ApiPropertyOptional({
+    example: 'vendor@gmail.com',
+    description: 'Vendor email address (optional, allows email+password login)',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string'
+      ? value.trim() === ''
+        ? undefined
+        : value.trim().toLowerCase()
+      : value,
+  )
+  @IsEmail({}, { message: 'Invalid email format' })
+  email?: string;
 
   @ApiPropertyOptional({
     example: 'Mumbai',

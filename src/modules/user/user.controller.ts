@@ -20,6 +20,7 @@ import {
   ApiBearerAuth,
   ApiConsumes,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UserService } from './user.service';
 import { RegisterUserDto } from './dto/register-user.dto';
@@ -27,6 +28,9 @@ import { LoginUserDto } from './dto/login-user.dto';
 import { LoginOtpDto } from './dto/login-otp.dto';
 import { VerifyLoginOtpDto } from './dto/verify-login-otp.dto';
 import { ChangeUserPasswordDto } from './dto/change-user-password.dto';
+import { ForgotPasswordUserDto } from './dto/forgot-password-user.dto';
+import { VerifyForgotPasswordOtpDto } from './dto/verify-forgot-password-otp.dto';
+import { ResetPasswordUserDto } from './dto/reset-password-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateProfileStatusDto } from './dto/update-profile-status.dto';
 import { UserQueryDto } from './dto/user-query.dto';
@@ -36,6 +40,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { UserGender } from '../../common/enums/user-gender.enum';
 import { User } from './entities/user.entity';
+import { IMAGE_UPLOAD_OPTIONS } from '../../common/utils/file-upload.util';
 
 @ApiTags('User Matrimonial API')
 @Controller('user')
@@ -61,6 +66,7 @@ export class UserController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'User login with phone & password' })
@@ -71,6 +77,7 @@ export class UserController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('loginOtp')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send login OTP to phone' })
@@ -80,12 +87,43 @@ export class UserController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('verifyLoginOtp')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Verify login OTP and get access token' })
   @ApiResponse({ status: 200, description: 'OTP verified successfully' })
   verifyLoginOtp(@Body() dto: VerifyLoginOtpDto) {
     return this.userService.verifyLoginOtp(dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post(['forgot-password', 'forgotPassword'])
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send forgot password OTP to registered mobile number' })
+  @ApiResponse({ status: 200, description: 'Reset password OTP sent' })
+  forgotPassword(@Body() dto: ForgotPasswordUserDto) {
+    return this.userService.forgotPassword(dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post(['verify-forgot-password-otp', 'verifyForgotPasswordOtp'])
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify forgot password OTP before setting new password' })
+  @ApiResponse({ status: 200, description: 'OTP verified successfully' })
+  verifyForgotPasswordOtp(@Body() dto: VerifyForgotPasswordOtpDto) {
+    return this.userService.verifyForgotPasswordOtp(dto);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post(['reset-password', 'resetPassword'])
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reset user password using OTP, newPassword & confirmPassword' })
+  @ApiResponse({ status: 200, description: 'Password reset successfully' })
+  resetPassword(@Body() dto: ResetPasswordUserDto) {
+    return this.userService.resetPassword(dto);
   }
 
   // ---------------- PROFILE & PASSWORD ---------------- //
@@ -133,10 +171,12 @@ export class UserController {
 
   // ---------------- 1. MALE / GROOMS ONLY PROFILES API ---------------- //
 
-  @Public()
+  @UseGuards(UserOrAdminJwtAuthGuard)
+  @ApiBearerAuth('admin-jwt')
+  @ApiBearerAuth('user-jwt')
   @Get(['males', 'male-profiles', 'grooms', 'male'])
   @ApiOperation({
-    summary: 'Get all Male / Groom matrimonial profiles (Public / User accessible)',
+    summary: 'Get all Male / Groom matrimonial profiles (Admin & User accessible)',
     description: 'Returns only male matrimonial users with optional pagination, search and filters.',
   })
   @ApiResponse({ status: 200, description: 'Male profiles retrieved successfully' })
@@ -146,10 +186,12 @@ export class UserController {
 
   // ---------------- 2. FEMALE / BRIDES ONLY PROFILES API ---------------- //
 
-  @Public()
+  @UseGuards(UserOrAdminJwtAuthGuard)
+  @ApiBearerAuth('admin-jwt')
+  @ApiBearerAuth('user-jwt')
   @Get(['females', 'female-profiles', 'brides', 'female'])
   @ApiOperation({
-    summary: 'Get all Female / Bride matrimonial profiles (Public / User accessible)',
+    summary: 'Get all Female / Bride matrimonial profiles (Admin & User accessible)',
     description: 'Returns only female matrimonial users with optional pagination, search and filters.',
   })
   @ApiResponse({ status: 200, description: 'Female profiles retrieved successfully' })
@@ -160,7 +202,7 @@ export class UserController {
   @UseGuards(UserJwtAuthGuard)
   @ApiBearerAuth('user-jwt')
   @Patch(['update', 'edit'])
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiOperation({ summary: 'Update logged-in user profile & upload photo to Cloudinary' })
   @ApiResponse({ status: 200, description: 'Profile updated successfully' })
@@ -175,7 +217,7 @@ export class UserController {
   @UseGuards(UserJwtAuthGuard)
   @ApiBearerAuth('user-jwt')
   @Patch(['update/:id', 'edit/:id'])
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiOperation({ summary: 'Update user profile by ID or userId' })
   @ApiResponse({ status: 200, description: 'Profile updated successfully' })

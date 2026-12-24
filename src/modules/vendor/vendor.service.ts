@@ -24,6 +24,7 @@ import { LoginVendorDto } from './dto/login-vendor.dto';
 import { LoginVendorOtpDto } from './dto/login-vendor-otp.dto';
 import { VerifyVendorOtpDto } from './dto/verify-vendor-otp.dto';
 import { ForgotPasswordVendorDto } from './dto/forgot-password-vendor.dto';
+import { VerifyForgotPasswordVendorDto } from './dto/verify-forgot-password-vendor.dto';
 import { ResetPasswordVendorDto } from './dto/reset-password-vendor.dto';
 import { ChangeVendorPasswordDto } from './dto/change-vendor-password.dto';
 import { UpdateVendorDto } from './dto/update-vendor.dto';
@@ -105,7 +106,6 @@ export class VendorService implements OnModuleInit {
   } {
     const {
       password,
-      email,
       loginNonce,
       loginNonceExpiry,
       forgotPasswordNonce,
@@ -222,7 +222,7 @@ export class VendorService implements OnModuleInit {
       ...dto,
       vendorId,
       password: hashedPassword,
-      email: null,
+      email: dto.email ? dto.email.toLowerCase() : null,
       status: VendorStatus.PENDING,
       isActive: true,
     });
@@ -244,21 +244,52 @@ export class VendorService implements OnModuleInit {
   }
 
   /**
-   * Vendor Login with Phone and Password
+   * Vendor Login with Phone or Email and Password
    */
   async login(dto: LoginVendorDto) {
-    const whereClause: any = { phone: dto.phone };
+    const rawEmail = dto.email?.trim().toLowerCase();
+    const rawPhone = dto.phone?.trim();
+    const rawIdentifier = dto.identifier?.trim();
+
+    let where: any;
+    if (rawEmail) {
+      where = { email: rawEmail };
+    } else if (rawPhone) {
+      where = { phone: rawPhone };
+    } else if (rawIdentifier) {
+      where = rawIdentifier.includes('@')
+        ? { email: rawIdentifier.toLowerCase() }
+        : { phone: rawIdentifier };
+    } else {
+      throw new BadRequestException(
+        'Please provide phone number or email address to login',
+      );
+    }
+
     if (dto.business_type) {
-      whereClause.business_type = dto.business_type;
+      where.business_type = dto.business_type;
     }
 
-    const vendor = await this.vendorRepository.findOne({
-      where: whereClause,
-    });
+    const matchingVendors = await this.vendorRepository.find({ where });
 
-    if (!vendor) {
-      throw new UnauthorizedException('Invalid phone number or credentials');
+    if (!matchingVendors || matchingVendors.length === 0) {
+      throw new UnauthorizedException('Invalid credentials');
     }
+
+    if (matchingVendors.length > 1 && !dto.business_type) {
+      throw new ConflictException({
+        success: false,
+        message:
+          'Multiple businesses found for this account. Please select a business category.',
+        businesses: matchingVendors.map((v) => ({
+          vendorId: v.vendorId,
+          businessName: v.businessName || v.name,
+          business_type: v.business_type,
+        })),
+      });
+    }
+
+    const vendor = matchingVendors[0];
 
     if (vendor.status === VendorStatus.BLOCKED || !vendor.isActive) {
       throw new UnauthorizedException('Vendor account has been blocked or deactivated');
@@ -266,7 +297,7 @@ export class VendorService implements OnModuleInit {
 
     const isMatch = await bcrypt.compare(dto.password, vendor.password);
     if (!isMatch) {
-      throw new UnauthorizedException('Invalid phone number or password');
+      throw new UnauthorizedException('Invalid credentials');
     }
 
     const payload: VendorJwtPayload = {
@@ -294,22 +325,54 @@ export class VendorService implements OnModuleInit {
     };
   }
 
+  private async findSingleVendorForAuth(
+    phone: string,
+    business_type?: VendorBusinessType,
+  ): Promise<Vendor> {
+    if (business_type) {
+      const vendor = await this.vendorRepository.findOne({
+        where: { phone, business_type },
+      });
+      if (!vendor) {
+        throw new NotFoundException(
+          `Vendor not registered with this mobile number for business type: ${business_type}`,
+        );
+      }
+      return vendor;
+    }
+
+    const vendors = await this.vendorRepository.find({
+      where: { phone },
+    });
+
+    if (!vendors || vendors.length === 0) {
+      throw new NotFoundException('Vendor not registered with this mobile number');
+    }
+
+    if (vendors.length > 1) {
+      throw new ConflictException({
+        success: false,
+        message:
+          'Multiple businesses found for this mobile number. Please select a business category.',
+        businesses: vendors.map((v) => ({
+          vendorId: v.vendorId,
+          businessName: v.businessName || v.name,
+          business_type: v.business_type,
+        })),
+      });
+    }
+
+    return vendors[0];
+  }
+
   /**
    * Send Login OTP to Vendor phone
    */
   async loginOtp(dto: LoginVendorOtpDto) {
-    const whereClause: any = { phone: dto.phone };
-    if (dto.business_type) {
-      whereClause.business_type = dto.business_type;
-    }
-
-    const vendor = await this.vendorRepository.findOne({
-      where: whereClause,
-    });
-
-    if (!vendor) {
-      throw new NotFoundException('Vendor not registered with this mobile number');
-    }
+    const vendor = await this.findSingleVendorForAuth(
+      dto.phone,
+      dto.business_type,
+    );
 
     if (vendor.status === VendorStatus.BLOCKED || !vendor.isActive) {
       throw new UnauthorizedException('Vendor account has been blocked or deactivated');
@@ -339,18 +402,10 @@ export class VendorService implements OnModuleInit {
    * Verify Vendor Login OTP & Issue JWT
    */
   async verifyLoginOtp(dto: VerifyVendorOtpDto) {
-    const whereClause: any = { phone: dto.phone };
-    if (dto.business_type) {
-      whereClause.business_type = dto.business_type;
-    }
-
-    const vendor = await this.vendorRepository.findOne({
-      where: whereClause,
-    });
-
-    if (!vendor) {
-      throw new NotFoundException('Vendor not found');
-    }
+    const vendor = await this.findSingleVendorForAuth(
+      dto.phone,
+      dto.business_type,
+    );
 
     if (vendor.status === VendorStatus.BLOCKED || !vendor.isActive) {
       throw new UnauthorizedException('Vendor account has been blocked or deactivated');
@@ -397,17 +452,13 @@ export class VendorService implements OnModuleInit {
    * Send Forgot Password OTP
    */
   async forgotPassword(dto: ForgotPasswordVendorDto) {
-    const whereClause: any = { phone: dto.phone };
-    if (dto.business_type) {
-      whereClause.business_type = dto.business_type;
-    }
+    const vendor = await this.findSingleVendorForAuth(
+      dto.phone,
+      dto.business_type,
+    );
 
-    const vendor = await this.vendorRepository.findOne({
-      where: whereClause,
-    });
-
-    if (!vendor) {
-      throw new NotFoundException('Vendor not found with this mobile number');
+    if (vendor.status === VendorStatus.BLOCKED || !vendor.isActive) {
+      throw new UnauthorizedException('Vendor account has been blocked or deactivated');
     }
 
     const otp = Math.floor(1000 + Math.random() * 9000).toString(); // 4-digit OTP
@@ -431,20 +482,55 @@ export class VendorService implements OnModuleInit {
   }
 
   /**
+   * Verify Forgot Password OTP before setting new password
+   */
+  async verifyForgotPasswordOtp(dto: VerifyForgotPasswordVendorDto) {
+    const vendor = await this.findSingleVendorForAuth(
+      dto.phone,
+      dto.business_type,
+    );
+
+    if (vendor.status === VendorStatus.BLOCKED || !vendor.isActive) {
+      throw new UnauthorizedException('Vendor account has been blocked or deactivated');
+    }
+
+    if (
+      !vendor.forgotPasswordNonce ||
+      vendor.forgotPasswordNonce !== String(dto.otp).trim()
+    ) {
+      throw new BadRequestException('Invalid reset OTP');
+    }
+
+    if (
+      !vendor.forgotPasswordNonceExpiry ||
+      new Date() > new Date(vendor.forgotPasswordNonceExpiry)
+    ) {
+      throw new BadRequestException('Reset OTP has expired. Please request a new one.');
+    }
+
+    return {
+      message: 'OTP verified successfully',
+      verified: true,
+    };
+  }
+
+  /**
    * Reset Password with OTP
    */
   async resetPassword(dto: ResetPasswordVendorDto) {
-    const whereClause: any = { phone: dto.phone };
-    if (dto.business_type) {
-      whereClause.business_type = dto.business_type;
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException(
+        'New password and confirm password do not match',
+      );
     }
 
-    const vendor = await this.vendorRepository.findOne({
-      where: whereClause,
-    });
+    const vendor = await this.findSingleVendorForAuth(
+      dto.phone,
+      dto.business_type,
+    );
 
-    if (!vendor) {
-      throw new NotFoundException('Vendor not found');
+    if (vendor.status === VendorStatus.BLOCKED || !vendor.isActive) {
+      throw new UnauthorizedException('Vendor account has been blocked or deactivated');
     }
 
     if (
@@ -475,7 +561,17 @@ export class VendorService implements OnModuleInit {
    * Change Password (Authenticated Vendor)
    */
   async changePassword(vendorId: string, dto: ChangeVendorPasswordDto) {
-    if (dto.newPassword !== dto.confirmPassword) {
+    const currentPass = dto.currentPassword ?? dto.oldPassword;
+    if (!currentPass || !currentPass.trim()) {
+      throw new BadRequestException(
+        'Please provide currentPassword or oldPassword for verification',
+      );
+    }
+
+    if (
+      dto.confirmPassword !== undefined &&
+      dto.newPassword !== dto.confirmPassword
+    ) {
       throw new BadRequestException(
         'New password and confirm password do not match',
       );
@@ -487,6 +583,11 @@ export class VendorService implements OnModuleInit {
 
     if (!vendor) {
       throw new NotFoundException('Vendor not found');
+    }
+
+    const isPasswordValid = await bcrypt.compare(currentPass, vendor.password);
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Current password is incorrect');
     }
 
     vendor.password = await bcrypt.hash(dto.newPassword, 10);
@@ -609,6 +710,9 @@ export class VendorService implements OnModuleInit {
 
     // Update simple scalar fields
     if (dto.name !== undefined) vendor.name = dto.name;
+    if (dto.email !== undefined) {
+      vendor.email = dto.email ? dto.email.toLowerCase() : null;
+    }
     if (dto.city !== undefined) vendor.city = dto.city;
     if (dto.state !== undefined) vendor.state = dto.state;
     if (dto.address !== undefined) vendor.address = dto.address;
@@ -641,11 +745,11 @@ export class VendorService implements OnModuleInit {
         ? Number(vendor.price)
         : null;
 
-    const incomingDiscount =
-      dto.discountPercentage !== undefined && dto.discountPercentage !== null
-        ? Number(dto.discountPercentage)
-        : dto.discount_percentage !== undefined && dto.discount_percentage !== null
-        ? Number(dto.discount_percentage)
+    const rawDiscount =
+      dto.discountPercentage !== undefined
+        ? dto.discountPercentage
+        : dto.discount_percentage !== undefined
+        ? dto.discount_percentage
         : undefined;
 
     const incomingOfferPrice =
@@ -672,13 +776,21 @@ export class VendorService implements OnModuleInit {
             100 *
             100,
         ) / 100;
-    } else if (incomingDiscount !== undefined) {
-      vendor.discountPercentage = incomingDiscount;
-      if (effectiveOriginalPrice !== null) {
-        vendor.offerPrice =
-          Math.round(
-            effectiveOriginalPrice * (1 - incomingDiscount / 100) * 100,
-          ) / 100;
+    } else if (rawDiscount !== undefined) {
+      if (rawDiscount === null) {
+        vendor.discountPercentage = null;
+        if (effectiveOriginalPrice !== null) {
+          vendor.offerPrice = effectiveOriginalPrice;
+        }
+      } else {
+        const numDiscount = Number(rawDiscount);
+        vendor.discountPercentage = numDiscount;
+        if (effectiveOriginalPrice !== null) {
+          vendor.offerPrice =
+            Math.round(
+              effectiveOriginalPrice * (1 - numDiscount / 100) * 100,
+            ) / 100;
+        }
       }
     } else if (incomingOriginalPrice !== undefined) {
       const existingDiscount =
@@ -692,15 +804,21 @@ export class VendorService implements OnModuleInit {
         ) / 100;
     }
 
-    if (
-      (dto.venueCapacity !== undefined && dto.venueCapacity !== null) ||
-      (dto.venue_capacity !== undefined && dto.venue_capacity !== null)
-    ) {
-      vendor.venueCapacity = Number(dto.venueCapacity ?? dto.venue_capacity);
+    const rawCapacity =
+      dto.venueCapacity !== undefined
+        ? dto.venueCapacity
+        : dto.venue_capacity !== undefined
+        ? dto.venue_capacity
+        : undefined;
+    if (rawCapacity !== undefined) {
+      vendor.venueCapacity = rawCapacity === null ? null : Number(rawCapacity);
     }
 
     if (dto.acConfiguration !== undefined || dto.ac_configuration !== undefined) {
-      vendor.acConfiguration = dto.acConfiguration ?? dto.ac_configuration;
+      vendor.acConfiguration =
+        dto.acConfiguration !== undefined
+          ? dto.acConfiguration
+          : dto.ac_configuration;
     }
 
     if (dto.cateringFoodType !== undefined || dto.catering_food_type !== undefined) {
@@ -912,6 +1030,111 @@ export class VendorService implements OnModuleInit {
   /**
    * Get All Vendors with pagination and filtering
    */
+  private resolveOptionalCaller(authHeader?: string): {
+    actorType: 'admin' | 'vendor' | 'user' | 'guest';
+    actorId?: string;
+  } {
+    if (!authHeader || typeof authHeader !== 'string') {
+      return { actorType: 'guest' };
+    }
+    const parts = authHeader.trim().split(' ');
+    if (parts.length !== 2 || parts[0].toLowerCase() !== 'bearer') {
+      return { actorType: 'guest' };
+    }
+    const token = parts[1];
+
+    const secrets: Array<{ type: 'admin' | 'vendor' | 'user'; secret: string }> = [
+      {
+        type: 'admin',
+        secret:
+          process.env.JWT_ADMIN_SECRET ||
+          'vivah_bandhan_super_secret_admin_jwt_key_2026_!@#$%^',
+      },
+      {
+        type: 'vendor',
+        secret:
+          process.env.JWT_VENDOR_SECRET ||
+          'vivah_bandhan_vendor_secret_jwt_key_2026',
+      },
+      {
+        type: 'user',
+        secret:
+          process.env.JWT_USER_SECRET || 'vivah_bandhan_user_secret_jwt_key_2026',
+      },
+    ];
+
+    for (const item of secrets) {
+      try {
+        const payload = this.jwtService.verify(token, { secret: item.secret });
+        if (item.type === 'admin' && payload?.tokenType === TokenType.ADMIN) {
+          return { actorType: 'admin', actorId: payload.sub || payload.id };
+        }
+        if (item.type === 'vendor' && payload?.tokenType === TokenType.VENDOR) {
+          return {
+            actorType: 'vendor',
+            actorId: payload.vendorId || payload.sub,
+          };
+        }
+        if (item.type === 'user' && payload?.tokenType === TokenType.USER) {
+          return { actorType: 'user', actorId: payload.userId || payload.sub };
+        }
+      } catch {
+        // try next secret
+      }
+    }
+
+    return { actorType: 'guest' };
+  }
+
+  private async getEnquiredVendorIdsForUser(
+    userId: string | undefined,
+    vendorIds: string[],
+  ): Promise<Set<string>> {
+    const result = new Set<string>();
+    if (!userId || !vendorIds.length) {
+      return result;
+    }
+    try {
+      const placeholders = vendorIds.map(() => '?').join(', ');
+      const rows = await this.dataSource.query(
+        `SELECT DISTINCT vendorId FROM vendor_enquiries WHERE userId = ? AND vendorId IN (${placeholders})`,
+        [userId, ...vendorIds],
+      );
+      for (const row of rows || []) {
+        if (row.vendorId) result.add(String(row.vendorId));
+      }
+    } catch {
+      // ignore if table not initialized yet
+    }
+    return result;
+  }
+
+  private applyContactPrivacy(
+    vendorPayload: any,
+    caller: { actorType: 'admin' | 'vendor' | 'user' | 'guest'; actorId?: string },
+    enquiredVendorIds: Set<string>,
+  ) {
+    const canViewContact =
+      caller.actorType === 'admin' ||
+      (caller.actorType === 'vendor' &&
+        caller.actorId === vendorPayload.vendorId) ||
+      enquiredVendorIds.has(vendorPayload.vendorId);
+
+    if (canViewContact) {
+      return {
+        ...vendorPayload,
+        isContactUnlocked: true,
+      };
+    }
+
+    return {
+      ...vendorPayload,
+      phone: null,
+      email: null,
+      isContactUnlocked: false,
+    };
+  }
+
   /**
    * Helper: Calculate Haversine distance in kilometers between two coordinates
    */
@@ -938,7 +1161,7 @@ export class VendorService implements OnModuleInit {
   /**
    * Get all vendors (supports optional pagination, search, filters, and nearest-first geo sorting)
    */
-  async getVendors(query: VendorQueryDto) {
+  async getVendors(query: VendorQueryDto, authHeader?: string) {
     const {
       page,
       limit,
@@ -986,6 +1209,8 @@ export class VendorService implements OnModuleInit {
         { search: `%${search}%` },
       );
     }
+
+    const caller = this.resolveOptionalCaller(authHeader);
 
     const hasGeoFilter = lat !== undefined && lng !== undefined;
 
@@ -1038,11 +1263,22 @@ export class VendorService implements OnModuleInit {
       const subMap = await this.getActiveSubscriptionMap(
         pagedItems.map((item) => item.vendor.vendorId),
       );
+      const enquiredSet =
+        caller.actorType === 'user'
+          ? await this.getEnquiredVendorIdsForUser(
+              caller.actorId,
+              pagedItems.map((item) => item.vendor.vendorId),
+            )
+          : new Set<string>();
 
       const mappedVendors = pagedItems.map((item) => ({
-        ...this.attachVendorSubscription(
-          this.sanitizeVendor(item.vendor),
-          subMap.get(item.vendor.vendorId),
+        ...this.applyContactPrivacy(
+          this.attachVendorSubscription(
+            this.sanitizeVendor(item.vendor),
+            subMap.get(item.vendor.vendorId),
+          ),
+          caller,
+          enquiredSet,
         ),
         distanceKm: item.distanceKm,
       }));
@@ -1066,18 +1302,46 @@ export class VendorService implements OnModuleInit {
 
     queryBuilder.orderBy('vendor.createdAt', 'DESC');
 
-    if (!page || !limit) {
-      const vendors = await queryBuilder.getMany();
-      const subMap = await this.getActiveSubscriptionMap(
-        vendors.map((v) => v.vendorId),
+    const allMatchingVendors = await queryBuilder.getMany();
+    const allSubMap = await this.getActiveSubscriptionMap(
+      allMatchingVendors.map((v) => v.vendorId),
+    );
+
+    // Sort active Prime Plan (isSubscribed: true) vendors before Basic Plan vendors
+    const prioritizedVendors = [...allMatchingVendors].sort((a, b) => {
+      const aSub = allSubMap.get(a.vendorId);
+      const bSub = allSubMap.get(b.vendorId);
+      const aIsPrime = Boolean(
+        aSub && aSub.planName.toLowerCase() !== 'basic plan',
       );
+      const bIsPrime = Boolean(
+        bSub && bSub.planName.toLowerCase() !== 'basic plan',
+      );
+      if (aIsPrime !== bIsPrime) {
+        return aIsPrime ? -1 : 1;
+      }
+      return 0;
+    });
+
+    if (!page || !limit) {
+      const enquiredSet =
+        caller.actorType === 'user'
+          ? await this.getEnquiredVendorIdsForUser(
+              caller.actorId,
+              prioritizedVendors.map((v) => v.vendorId),
+            )
+          : new Set<string>();
       return {
-        total: vendors.length,
-        count: vendors.length,
-        vendors: vendors.map((v) =>
-          this.attachVendorSubscription(
-            this.sanitizeVendor(v),
-            subMap.get(v.vendorId),
+        total: prioritizedVendors.length,
+        count: prioritizedVendors.length,
+        vendors: prioritizedVendors.map((v) =>
+          this.applyContactPrivacy(
+            this.attachVendorSubscription(
+              this.sanitizeVendor(v),
+              allSubMap.get(v.vendorId),
+            ),
+            caller,
+            enquiredSet,
           ),
         ),
       };
@@ -1086,15 +1350,16 @@ export class VendorService implements OnModuleInit {
     const pageNumber = Number(page);
     const limitNumber = Number(limit);
     const skip = (pageNumber - 1) * limitNumber;
+    const total = prioritizedVendors.length;
+    const vendors = prioritizedVendors.slice(skip, skip + limitNumber);
 
-    const [vendors, total] = await queryBuilder
-      .skip(skip)
-      .take(limitNumber)
-      .getManyAndCount();
-
-    const subMap = await this.getActiveSubscriptionMap(
-      vendors.map((v) => v.vendorId),
-    );
+    const enquiredSet =
+      caller.actorType === 'user'
+        ? await this.getEnquiredVendorIdsForUser(
+            caller.actorId,
+            vendors.map((v) => v.vendorId),
+          )
+        : new Set<string>();
 
     return {
       total,
@@ -1102,9 +1367,13 @@ export class VendorService implements OnModuleInit {
       limit: limitNumber,
       totalPages: Math.ceil(total / limitNumber),
       vendors: vendors.map((v) =>
-        this.attachVendorSubscription(
-          this.sanitizeVendor(v),
-          subMap.get(v.vendorId),
+        this.applyContactPrivacy(
+          this.attachVendorSubscription(
+            this.sanitizeVendor(v),
+            allSubMap.get(v.vendorId),
+          ),
+          caller,
+          enquiredSet,
         ),
       ),
     };
@@ -1116,17 +1385,21 @@ export class VendorService implements OnModuleInit {
   async getVendorsByBusinessType(
     businessType: string,
     query: VendorQueryDto,
+    authHeader?: string,
   ) {
-    return this.getVendors({
-      ...query,
-      business_type: businessType as VendorBusinessType,
-    });
+    return this.getVendors(
+      {
+        ...query,
+        business_type: businessType as VendorBusinessType,
+      },
+      authHeader,
+    );
   }
 
   /**
    * Get Single Vendor by ID
    */
-  async getVendorById(vendorId: string) {
+  async getVendorById(vendorId: string, authHeader?: string) {
     const vendor = await this.vendorRepository.findOne({
       where: { vendorId },
     });
@@ -1135,10 +1408,22 @@ export class VendorService implements OnModuleInit {
       throw new NotFoundException('Vendor not found');
     }
 
+    const caller = this.resolveOptionalCaller(authHeader);
     const subMap = await this.getActiveSubscriptionMap([vendor.vendorId]);
-    return this.attachVendorSubscription(
-      this.sanitizeVendor(vendor),
-      subMap.get(vendor.vendorId),
+    const enquiredSet =
+      caller.actorType === 'user'
+        ? await this.getEnquiredVendorIdsForUser(caller.actorId, [
+            vendor.vendorId,
+          ])
+        : new Set<string>();
+
+    return this.applyContactPrivacy(
+      this.attachVendorSubscription(
+        this.sanitizeVendor(vendor),
+        subMap.get(vendor.vendorId),
+      ),
+      caller,
+      enquiredSet,
     );
   }
 

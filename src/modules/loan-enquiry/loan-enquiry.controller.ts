@@ -26,6 +26,7 @@ import { UserJwtAuthGuard } from '../../common/guards/user-jwt-auth.guard';
 import { UserOrAdminJwtAuthGuard } from '../../common/guards/user-or-admin-jwt-auth.guard';
 import { AdminJwtAuthGuard } from '../../common/guards/admin-jwt-auth.guard';
 import { Public } from '../../common/decorators/public.decorator';
+import { Throttle } from '@nestjs/throttler';
 
 @ApiTags('Loan Enquiries')
 @Controller(['loan/enquiries', 'loan/enquiry'])
@@ -33,6 +34,7 @@ export class LoanEnquiryController {
   constructor(private readonly loanService: LoanEnquiryService) {}
 
   @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('add')
   @ApiOperation({ summary: 'Submit a new loan enquiry (Public)' })
   @ApiResponse({ status: 201, description: 'Loan enquiry submitted successfully' })

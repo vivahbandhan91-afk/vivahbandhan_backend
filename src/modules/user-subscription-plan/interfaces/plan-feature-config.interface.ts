@@ -38,7 +38,7 @@ export const BASE_PLAN_FEATURE_CONFIG: PlanFeatureConfig = {
   searchAndFilterVisibility: false,
   advancedFilters: false,
   contactViewLimit: 0,
-  interestsTotal: 100,
+  interestsTotal: 150,
   dailyInterestLimit: 5,
   spotlight: 'x',
   planValidity: '1 month',
