@@ -11,11 +11,12 @@
 - **METHOD:** `POST`
 - **LINK:** `/api/vendor/register`
 - **AUTHORIZATION:** Not Required
-- **REQUEST BODY:** *(Required: `name`, `phone`, `business_type`, `password` | Optional: `city`, `state`, `address`, `description`)*
+- **REQUEST BODY:** *(Required: `name`, `phone`, `email` (`@gmail.com` only), `business_type`, `password` | Optional: `city`, `state`, `address`, `description`)*
 ```json
 {
   "name": "Royal Hall & Decor",
   "phone": "9876543210",
+  "email": "vendor@gmail.com",
   "business_type": "hall",
   "password": "Vendor@12345",
   "city": "Mumbai",
@@ -34,6 +35,7 @@
       "vendorId": "VBVEN123456",
       "name": "Royal Hall & Decor",
       "phone": "9876543210",
+      "email": "vendor@gmail.com",
       "business_type": "hall",
       "city": "Mumbai",
       "state": "Maharashtra",
@@ -47,15 +49,16 @@
 
 ---
 
-### 1.2 Vendor Login (Phone & Password)
+### 1.2 Vendor Login (Phone or Email & Password)
 - **METHOD:** `POST`
 - **LINK:** `/api/vendor/login`
 - **AUTHORIZATION:** Not Required
-- **REQUEST BODY:**
+- **REQUEST BODY:** *(Provide `phone`, `email`, or `identifier` + `password`; `business_type` required if multiple businesses share the same phone/email)*
 ```json
 {
-  "phone": "9876543210",
-  "password": "Vendor@12345"
+  "email": "vendor@gmail.com",
+  "password": "Vendor@12345",
+  "business_type": "hall"
 }
 ```
 - **SUCCESS RESPONSE (`200 OK`):**
@@ -82,12 +85,13 @@
 
 ### 1.3 Send Vendor Login OTP
 - **METHOD:** `POST`
-- **LINK:** `/api/vendor/login/mobile`
+- **LINK:** `/api/vendor/login/mobile` *(or `/api/vendor/loginOtp`)*
 - **AUTHORIZATION:** Not Required
-- **REQUEST BODY:**
+- **REQUEST BODY:** *(Returns `409 Conflict` with `businesses` array if `business_type` is omitted and multiple businesses share `phone`)*
 ```json
 {
-  "phone": "9876543210"
+  "phone": "9876543210",
+  "business_type": "hall"
 }
 ```
 - **SUCCESS RESPONSE (`200 OK`):**
@@ -103,13 +107,14 @@
 
 ### 1.4 Verify Vendor Login OTP
 - **METHOD:** `POST`
-- **LINK:** `/api/vendor/verify-otp`
+- **LINK:** `/api/vendor/verify-otp` *(or `/api/vendor/verifyLoginOtp`)*
 - **AUTHORIZATION:** Not Required
 - **REQUEST BODY:**
 ```json
 {
   "phone": "9876543210",
-  "otp": "1234"
+  "otp": "1234",
+  "business_type": "hall"
 }
 ```
 - **SUCCESS RESPONSE (`200 OK`):**
@@ -132,13 +137,30 @@
 
 ---
 
-### 1.5 Reset / Change Password (Logged-in Vendor)
+### 1.5 Forgot Password (3-Step Mobile OTP Flow)
+- **Step 1 — Send OTP:**
+  - **METHOD:** `POST` | **LINK:** `/api/vendor/forgot-password` | **AUTHORIZATION:** Not Required
+  - **REQUEST BODY:** `{ "phone": "9876543210", "business_type": "hall" }`
+  - **SUCCESS RESPONSE (`200 OK`):** `{ "success": true, "message": "Reset password OTP sent successfully to registered mobile number", "data": null }`
+- **Step 2 — Verify OTP:**
+  - **METHOD:** `POST` | **LINK:** `/api/vendor/verify-forgot-password-otp` | **AUTHORIZATION:** Not Required
+  - **REQUEST BODY:** `{ "phone": "9876543210", "otp": "1234", "business_type": "hall" }`
+  - **SUCCESS RESPONSE (`200 OK`):** `{ "success": true, "message": "OTP verified successfully", "data": { "verified": true } }`
+- **Step 3 — Reset Password:**
+  - **METHOD:** `POST` | **LINK:** `/api/vendor/reset-password` | **AUTHORIZATION:** Not Required
+  - **REQUEST BODY:** `{ "phone": "9876543210", "otp": "1234", "newPassword": "NewPassword@123", "confirmPassword": "NewPassword@123", "business_type": "hall" }`
+  - **SUCCESS RESPONSE (`200 OK`):** `{ "success": true, "message": "Password reset successfully. You can now login with your new password.", "data": null }`
+
+---
+
+### 1.6 Change Password (Logged-in Vendor)
 - **METHOD:** `POST`
-- **LINK:** `/api/vendor/change-password` *(or `/api/vendor/reset-password`)*
+- **LINK:** `/api/vendor/change-password`
 - **AUTHORIZATION:** **Required** (`Authorization: Bearer <vendor_jwt_token>`)
-- **REQUEST BODY:** *(min 8 chars, at least 1 uppercase, 1 number, 1 special character)*
+- **REQUEST BODY:** *(min 8 chars, at least 1 uppercase, 1 number, 1 special character; `confirmPassword` optional)*
 ```json
 {
+  "currentPassword": "Vendor@12345",
   "newPassword": "NewVendor@12345",
   "confirmPassword": "NewVendor@12345"
 }

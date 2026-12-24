@@ -68,7 +68,7 @@ export class SmsService implements OnModuleInit {
     try {
       await this.dataSource.query(`
         CREATE TABLE IF NOT EXISTS otp_rate_limits (
-          phone VARCHAR(20) PRIMARY KEY,
+          phone VARCHAR(150) PRIMARY KEY,
           attempts INT NOT NULL DEFAULT 1,
           windowStart DATETIME NOT NULL
         )

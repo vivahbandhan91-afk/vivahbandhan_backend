@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -8,7 +10,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
@@ -27,6 +29,8 @@ import { MailService } from '../mail/mail.service';
 @Injectable()
 export class AdminService implements OnApplicationBootstrap {
   private readonly logger = new Logger(AdminService.name);
+  private readonly OTP_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+  private readonly OTP_MAX_ATTEMPTS = 5;
 
   constructor(
     @InjectRepository(Admin)
@@ -34,7 +38,57 @@ export class AdminService implements OnApplicationBootstrap {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly mailService: MailService,
+    private readonly dataSource: DataSource,
   ) {}
+
+  private async enforceAdminOtpRateLimit(rateKey: string): Promise<void> {
+    try {
+      await this.dataSource.query(`
+        CREATE TABLE IF NOT EXISTS otp_rate_limits (
+          phone VARCHAR(150) PRIMARY KEY,
+          attempts INT NOT NULL DEFAULT 1,
+          windowStart DATETIME NOT NULL
+        )
+      `);
+      const now = new Date();
+      const rows = await this.dataSource.query(
+        'SELECT attempts, windowStart FROM otp_rate_limits WHERE phone = ?',
+        [rateKey],
+      );
+
+      if (rows && rows.length > 0) {
+        const record = rows[0];
+        const windowStart = new Date(record.windowStart);
+        const elapsed = now.getTime() - windowStart.getTime();
+
+        if (elapsed < this.OTP_WINDOW_MS) {
+          if (Number(record.attempts) >= this.OTP_MAX_ATTEMPTS) {
+            throw new HttpException(
+              'Too many OTP requests or attempts. Please try again after 15 minutes.',
+              HttpStatus.TOO_MANY_REQUESTS,
+            );
+          }
+          await this.dataSource.query(
+            'UPDATE otp_rate_limits SET attempts = attempts + 1 WHERE phone = ?',
+            [rateKey],
+          );
+          return;
+        }
+      }
+
+      await this.dataSource.query(
+        `INSERT INTO otp_rate_limits (phone, attempts, windowStart)
+         VALUES (?, 1, ?)
+         ON DUPLICATE KEY UPDATE attempts = 1, windowStart = VALUES(windowStart)`,
+        [rateKey, now],
+      );
+    } catch (err: any) {
+      if (err instanceof HttpException) {
+        throw err;
+      }
+      this.logger.warn(`Admin OTP rate limit check skipped: ${err.message}`);
+    }
+  }
 
   /**
    * Generate smaller unique admin ID starting with ADM-
@@ -235,9 +289,13 @@ export class AdminService implements OnApplicationBootstrap {
       throw new NotFoundException('Admin with this email address not found');
     }
 
+    await this.enforceAdminOtpRateLimit(`admin:restore:${admin.email}`);
+
     if (!admin.isActive) {
       throw new BadRequestException('Admin account has been deactivated');
     }
+
+    await this.enforceAdminOtpRateLimit(`admin:forgot:${admin.email}`);
 
     // Generate 4-digit numeric OTP
     const otp = Math.floor(1000 + Math.random() * 9000).toString();
@@ -283,6 +341,8 @@ export class AdminService implements OnApplicationBootstrap {
     if (!admin) {
       throw new NotFoundException('Admin with this email address not found');
     }
+
+    await this.enforceAdminOtpRateLimit(`admin:restore:${admin.email}`);
 
     if (
       !admin.resetPasswordOtp ||

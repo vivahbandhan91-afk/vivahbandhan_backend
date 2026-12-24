@@ -55,20 +55,19 @@ export class RegisterVendorDto {
   })
   password: string;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     example: 'vendor@gmail.com',
-    description: 'Vendor email address (optional, allows email+password login)',
+    description: 'Vendor Gmail address (required, must end with @gmail.com)',
   })
-  @IsOptional()
   @Transform(({ value }) =>
-    typeof value === 'string'
-      ? value.trim() === ''
-        ? undefined
-        : value.trim().toLowerCase()
-      : value,
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
+  @IsNotEmpty({ message: 'Email is required' })
   @IsEmail({}, { message: 'Invalid email format' })
-  email?: string;
+  @Matches(/^[a-zA-Z0-9._%+-]+@gmail\.com$/i, {
+    message: 'Email must be a valid @gmail.com address',
+  })
+  email: string;
 
   @ApiPropertyOptional({
     example: 'Mumbai',

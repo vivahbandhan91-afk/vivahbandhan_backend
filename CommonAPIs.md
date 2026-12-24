@@ -5,7 +5,7 @@
 
 ---
 
-## 1. Public User Auth & Matrimonial Profiles
+## 1. Public User Auth
 
 ### 1.1 User Register
 - **METHOD:** `POST`
@@ -18,6 +18,7 @@
   "last_name": "Sharma",
   "dateOfBirth": "1998-05-15",
   "phone": "9876543210",
+  "email": "rahul@gmail.com",
   "gender": "male",
   "handledBy": "Self",
   "password": "Password@123"
@@ -33,30 +34,33 @@
       "userId": "KU123456",
       "first_name": "Rahul",
       "last_name": "Sharma",
-      "phone": "9876543210"
+      "phone": "9876543210",
+      "email": "rahul@gmail.com"
     }
   }
 }
 ```
 
-### 1.2 User Login & OTP
-- **Login (Password):** `POST` `/api/user/login` | **REQUEST BODY:** `{ "phone": "9876543210", "password": "Password@123" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Operation successful", "data": { "token": "<user_jwt_token>", "user": {} } }`
+### 1.2 User Login, OTP & Forgot Password
+- **Login (Phone or Email + Password):** `POST` `/api/user/login` | **REQUEST BODY:** `{ "email": "rahul@gmail.com", "password": "Password@123" }` *(or `"phone"`)* | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Operation successful", "data": { "token": "<user_jwt_token>", "user": {} } }`
 - **Send Login OTP:** `POST` `/api/user/loginOtp` | **REQUEST BODY:** `{ "phone": "9876543210" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "OTP sent successfully to registered mobile number", "data": null }`
 - **Verify Login OTP:** `POST` `/api/user/verifyLoginOtp` | **REQUEST BODY:** `{ "phone": "9876543210", "otp": "1234" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Operation successful", "data": { "token": "<user_jwt_token>", "user": {} } }`
-
-### 1.3 Public Matrimonial Listings
-- **Male / Groom Profiles:** `GET` `/api/user/males?page=1&limit=10` | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Operation successful", "data": { "users": [], "total": 0 } }`
-- **Female / Bride Profiles:** `GET` `/api/user/females?page=1&limit=10` | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Operation successful", "data": { "users": [], "total": 0 } }`
+- **Forgot Password (Send OTP):** `POST` `/api/user/forgot-password` | **REQUEST BODY:** `{ "phone": "9876543210" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Reset password OTP sent successfully to registered mobile number", "data": null }`
+- **Verify Forgot Password OTP:** `POST` `/api/user/verify-forgot-password-otp` | **REQUEST BODY:** `{ "phone": "9876543210", "otp": "1234" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "OTP verified successfully", "data": { "verified": true } }`
+- **Reset Password:** `POST` `/api/user/reset-password` | **REQUEST BODY:** `{ "phone": "9876543210", "otp": "1234", "newPassword": "NewPassword@123", "confirmPassword": "NewPassword@123" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Password reset successfully", "data": null }`
 
 ---
 
 ## 2. Public Vendor Auth, Directory & Ratings
 
-### 2.1 Vendor Register & Login
-- **Register:** `POST` `/api/vendor/register` | **REQUEST BODY:** `{ "name": "Royal Hall & Decor", "phone": "9876543210", "business_type": "hall", "password": "Vendor@12345" }` | **SUCCESS (`201 Created`):** `{ "success": true, "message": "Vendor registered successfully. Account is pending admin approval.", "data": { "vendor": {} } }`
-- **Login (Password):** `POST` `/api/vendor/login` | **REQUEST BODY:** `{ "phone": "9876543210", "password": "Vendor@12345" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Login successful", "token": "<vendor_jwt_token>", "data": { "vendor": {} } }`
-- **Send Login OTP:** `POST` `/api/vendor/login/mobile` | **REQUEST BODY:** `{ "phone": "9876543210" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "OTP sent successfully to registered mobile number", "data": null }`
-- **Verify Login OTP:** `POST` `/api/vendor/verify-otp` | **REQUEST BODY:** `{ "phone": "9876543210", "otp": "1234" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "OTP verified successfully", "token": "<vendor_jwt_token>", "data": { "vendor": {} } }`
+### 2.1 Vendor Register, Login & Forgot Password
+- **Register:** `POST` `/api/vendor/register` | **REQUEST BODY:** `{ "name": "Royal Hall & Decor", "phone": "9876543210", "email": "vendor@gmail.com", "business_type": "hall", "password": "Vendor@12345" }` | **SUCCESS (`201 Created`):** `{ "success": true, "message": "Vendor registered successfully. Account is pending admin approval.", "data": { "vendor": {} } }`
+- **Login (Phone or Email + Password):** `POST` `/api/vendor/login` | **REQUEST BODY:** `{ "email": "vendor@gmail.com", "password": "Vendor@12345", "business_type": "hall" }` *(or `"phone"`)* | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Login successful", "token": "<vendor_jwt_token>", "data": { "vendor": {} } }`
+- **Send Login OTP:** `POST` `/api/vendor/login/mobile` | **REQUEST BODY:** `{ "phone": "9876543210", "business_type": "hall" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "OTP sent successfully to registered mobile number", "data": null }`
+- **Verify Login OTP:** `POST` `/api/vendor/verify-otp` | **REQUEST BODY:** `{ "phone": "9876543210", "otp": "1234", "business_type": "hall" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "OTP verified successfully", "token": "<vendor_jwt_token>", "data": { "vendor": {} } }`
+- **Forgot Password (Send OTP):** `POST` `/api/vendor/forgot-password` | **REQUEST BODY:** `{ "phone": "9876543210", "business_type": "hall" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Reset password OTP sent successfully to registered mobile number", "data": null }`
+- **Verify Forgot Password OTP:** `POST` `/api/vendor/verify-forgot-password-otp` | **REQUEST BODY:** `{ "phone": "9876543210", "otp": "1234", "business_type": "hall" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "OTP verified successfully", "data": { "verified": true } }`
+- **Reset Password:** `POST` `/api/vendor/reset-password` | **REQUEST BODY:** `{ "phone": "9876543210", "otp": "1234", "newPassword": "NewPassword@123", "confirmPassword": "NewPassword@123", "business_type": "hall" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Password reset successfully. You can now login with your new password.", "data": null }`
 
 ### 2.2 Public Vendor Directory & Category Endpoints
 - **Get All / Nearest Vendors:** `GET` `/api/vendor/getAll?lat=19.076&lng=72.8777&radiusKm=25` *(also supports `business_type`, `cateringFoodType`, `city`, `state`, `status`, `search`, `page`, `limit`)* | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Operation successful", "data": { "total": 1, "vendors": [] } }`

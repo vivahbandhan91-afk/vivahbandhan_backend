@@ -110,17 +110,18 @@
 ---
 
 ### 1.5 Admin Forgot Password & Restore / Reset Password
+*(Rate-limited via `@Throttle` 5 req/min + persistent MySQL OTP cooldown: max 5 attempts / 15 min -> `429 Too Many Requests`)*
 - **METHOD:** `POST` *(also `PATCH` / `PUT`)*
 - **LINK:** `/api/admin/auth/forgot-password`
 - **AUTHORIZATION:** Not Required
 - **REQUEST BODY:** `{ "email": "admin@vivahbandhan.com" }`
-- **SUCCESS RESPONSE (`200 OK`):** `{ "success": true, "message": "OTP sent to email", "data": null }`
+- **SUCCESS RESPONSE (`200 OK`):** `{ "success": true, "message": "Password reset OTP has been sent to your email address", "data": null }`
 
 - **METHOD:** `POST` *(also `PATCH` / `PUT`)*
 - **LINK:** `/api/admin/auth/restore-password` *(or `/api/admin/auth/reset-password`)*
 - **AUTHORIZATION:** Not Required
-- **REQUEST BODY:** `{ "email": "admin@vivahbandhan.com", "otp": "123456", "newPassword": "NewAdmin@123456" }`
-- **SUCCESS RESPONSE (`200 OK`):** `{ "success": true, "message": "Password restored successfully", "data": null }`
+- **REQUEST BODY:** `{ "email": "admin@vivahbandhan.com", "otp": "1234", "newPassword": "NewAdmin@123456" }`
+- **SUCCESS RESPONSE (`200 OK`):** `{ "success": true, "message": "Password has been restored successfully. You can now log in with your new password.", "data": null }`
 
 ---
 
@@ -247,7 +248,7 @@
 - **METHOD:** `PATCH` *(or `PUT`)*
 - **LINK:** `/api/user/subscription/plan/update/:id`
 - **AUTHORIZATION:** **Required** (`Authorization: Bearer <admin_jwt_token>`)
-- **REQUEST BODY:** `{ "price": 1199, "durationDays": 120 }`
+- **REQUEST BODY:** `{ "price": 1199, "duration": 120 }` *(Note: `profilePicsAllowed` is locked to `1` and non-editable)*
 - **SUCCESS RESPONSE (`200 OK`):**
 ```json
 {
@@ -287,7 +288,7 @@
 - **METHOD:** `PATCH` *(or `PUT`)*
 - **LINK:** `/api/vendor/subscription/plan/update/:id`
 - **AUTHORIZATION:** **Required** (`Authorization: Bearer <admin_jwt_token>`)
-- **REQUEST BODY:** `{ "price": 599 }`
+- **REQUEST BODY:** `{ "price": 599, "duration": 30 }`
 - **SUCCESS RESPONSE (`200 OK`):**
 ```json
 {
@@ -295,7 +296,8 @@
   "message": "Subscription plan updated successfully",
   "data": {
     "id": 2,
-    "price": 599
+    "price": 599,
+    "duration": 30
   }
 }
 ```
@@ -313,7 +315,8 @@
 ---
 
 ### 6.2 Loan Enquiries (Admin)
-- **Get All:** `GET` `/api/loan/enquiries/getAll` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Loan enquiries retrieved successfully.", "data": { "enquiries": [], "total": 0 } }`
-- **Get One:** `GET` `/api/loan/enquiries/get/:loanId` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Loan enquiry details retrieved successfully.", "data": { "loanId": "LOAN123456" } }`
+*(Note: `aadhaarNumber` is AES-256-GCM encrypted at rest in MySQL and always returned masked as `"XXXX XXXX 1234"`)*
+- **Get All:** `GET` `/api/loan/enquiries/getAll` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Loan enquiries retrieved successfully.", "data": { "enquiries": [{ "loanId": "LON123456", "aadhaarNumber": "XXXX XXXX 1234" }], "total": 0 } }`
+- **Get One:** `GET` `/api/loan/enquiries/get/:loanId` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Loan enquiry details retrieved successfully.", "data": { "loanId": "LON123456", "aadhaarNumber": "XXXX XXXX 1234" } }`
 - **Update Status:** `PATCH` `/api/loan/enquiries/updateStatus/:loanId` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** `{ "status": "Completed" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Loan enquiry status updated successfully.", "data": { "loanId": "LOAN123456", "status": "Completed" } }`
 - **Delete (Admin Only):** `DELETE` `/api/loan/enquiries/delete/:loanId` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "Loan enquiry deleted successfully.", "data": null }`

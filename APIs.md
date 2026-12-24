@@ -11,16 +11,16 @@
 - **METHOD:** `POST`
 - **LINK:** `/api/user/register`
 - **AUTHORIZATION:** Not Required
-- **REQUEST BODY:** *(All 7 base fields required; `relativeName` required if `handledBy` is not `"Self"`)*
+- **REQUEST BODY:** *(All base fields including `@gmail.com` email required; `relativeName` required if `handledBy` is not `"Self"`)*
 ```json
 {
   "first_name": "Rahul",
   "last_name": "Sharma",
   "dateOfBirth": "1998-05-15",
   "phone": "9876543210",
+  "email": "rahul@gmail.com",
   "gender": "male",
   "handledBy": "Self",
-  "relativeName": "Suresh Sharma",
   "password": "Password@123"
 }
 ```
@@ -37,7 +37,7 @@
       "age": 28,
       "dateOfBirth": "1998-05-15T00:00:00.000Z",
       "phone": "9876543210",
-      "email": null,
+      "email": "rahul@gmail.com",
       "gender": "male",
       "handledBy": "Self",
       "relativeName": null,
@@ -56,14 +56,14 @@
 
 ---
 
-### 1.2 User Login (Phone & Password)
+### 1.2 User Login (Phone or Email & Password)
 - **METHOD:** `POST`
 - **LINK:** `/api/user/login`
 - **AUTHORIZATION:** Not Required
-- **REQUEST BODY:**
+- **REQUEST BODY:** *(Provide `phone`, `email`, or `identifier` + `password`)*
 ```json
 {
-  "phone": "9876543210",
+  "email": "rahul@gmail.com",
   "password": "Password@123"
 }
 ```
@@ -79,12 +79,14 @@
       "first_name": "Rahul",
       "last_name": "Sharma",
       "phone": "9876543210",
+      "email": "rahul@gmail.com",
       "isActive": true,
       "profile_status": "unverified"
     }
   }
 }
 ```
+*(Blocked user returns `403 Forbidden`: `"Your account has been blocked by the administrator. Please contact support@kalyanutsav.com."`)*
 
 ---
 
@@ -141,13 +143,30 @@
 
 ---
 
-### 1.5 Change Password
+### 1.5 Forgot Password (3-Step Mobile OTP Flow)
+- **Step 1 — Send OTP:**
+  - **METHOD:** `POST` | **LINK:** `/api/user/forgot-password` | **AUTHORIZATION:** Not Required
+  - **REQUEST BODY:** `{ "phone": "9876543210" }`
+  - **SUCCESS RESPONSE (`200 OK`):** `{ "success": true, "message": "Reset password OTP sent successfully to registered mobile number", "data": null }`
+- **Step 2 — Verify OTP:**
+  - **METHOD:** `POST` | **LINK:** `/api/user/verify-forgot-password-otp` | **AUTHORIZATION:** Not Required
+  - **REQUEST BODY:** `{ "phone": "9876543210", "otp": "1234" }`
+  - **SUCCESS RESPONSE (`200 OK`):** `{ "success": true, "message": "OTP verified successfully", "data": { "verified": true } }`
+- **Step 3 — Reset Password:**
+  - **METHOD:** `POST` | **LINK:** `/api/user/reset-password` | **AUTHORIZATION:** Not Required
+  - **REQUEST BODY:** `{ "phone": "9876543210", "otp": "1234", "newPassword": "NewPassword@123", "confirmPassword": "NewPassword@123" }`
+  - **SUCCESS RESPONSE (`200 OK`):** `{ "success": true, "message": "Password reset successfully", "data": null }`
+
+---
+
+### 1.6 Change Password
 - **METHOD:** `POST`
 - **LINK:** `/api/user/changePassword`
 - **AUTHORIZATION:** **Required** (`Authorization: Bearer <user_jwt_token>`)
 - **REQUEST BODY:**
 ```json
 {
+  "currentPassword": "Password@123",
   "newPassword": "NewPassword@2026"
 }
 ```
@@ -231,7 +250,7 @@
 ### 2.3 Get Male / Groom Profiles
 - **METHOD:** `GET`
 - **LINK:** `/api/user/males?page=1&limit=10`
-- **AUTHORIZATION:** Not Required
+- **AUTHORIZATION:** **Required** (`Authorization: Bearer <user_jwt_token>`)
 - **REQUEST BODY:** None
 - **SUCCESS RESPONSE (`200 OK`):**
 ```json
@@ -252,7 +271,7 @@
 ### 2.4 Get Female / Bride Profiles
 - **METHOD:** `GET`
 - **LINK:** `/api/user/females?page=1&limit=10`
-- **AUTHORIZATION:** Not Required
+- **AUTHORIZATION:** **Required** (`Authorization: Bearer <user_jwt_token>`)
 - **REQUEST BODY:** None
 - **SUCCESS RESPONSE (`200 OK`):**
 ```json
