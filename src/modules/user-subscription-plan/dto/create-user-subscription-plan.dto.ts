@@ -77,7 +77,7 @@ export class CreateUserSubscriptionPlanDto {
       dailyInterestLimit: 25,
       spotlight: 'Enhanced',
       planValidity: '3 months',
-      profilePicsAllowed: 3,
+      profilePicsAllowed: 1,
       whoViewedProfileCount: 50,
       interestReceivedRule: 'count + view that contact',
       otherProfileDetailsShow: true,

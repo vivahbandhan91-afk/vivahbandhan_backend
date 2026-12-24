@@ -75,7 +75,7 @@ export const PREMIUM_PLAN_FEATURE_CONFIG: PlanFeatureConfig = {
   dailyInterestLimit: 25,
   spotlight: 'Enhanced',
   planValidity: '3 months',
-  profilePicsAllowed: 3,
+  profilePicsAllowed: 1,
   whoViewedProfileCount: 50,
   interestReceivedRule:
     'count + view that contact {both profile should be premium then only they can contact view possible upto 75 contacts only}',
@@ -108,7 +108,7 @@ export const LUXOR_PLAN_FEATURE_CONFIG: PlanFeatureConfig = {
   dailyInterestLimit: 50,
   spotlight: 'Gold badge with enhanced + new profiles',
   planValidity: '6 months',
-  profilePicsAllowed: 3,
+  profilePicsAllowed: 1,
   whoViewedProfileCount: 150,
   interestReceivedRule:
     'count + view that contact {both profile should be premium then only they can contact view possible upto 75 contacts only}',

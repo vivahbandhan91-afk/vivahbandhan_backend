@@ -340,9 +340,12 @@ export class UserSubscriptionPlanService implements OnModuleInit {
     if (dto.features !== undefined) plan.features = dto.features;
 
     if (dto.featureConfig !== undefined) {
+      const { profilePicsAllowed: _ignored, ...editableConfig } =
+        dto.featureConfig;
       plan.featureConfig = {
         ...(plan.featureConfig || this.getDefaultFeatureConfig(plan.name)),
-        ...dto.featureConfig,
+        ...editableConfig,
+        profilePicsAllowed: 1,
       };
     }
 
@@ -964,7 +967,7 @@ export class UserSubscriptionPlanService implements OnModuleInit {
           isUnlimited: sub.horoscopeViewsTotal === -1,
         },
         whoViewedProfileCount: featureConfig?.whoViewedProfileCount || 50,
-        profilePicsAllowed: featureConfig?.profilePicsAllowed || 3,
+        profilePicsAllowed: 1,
         ...interestQuota,
       },
       permissions: {
