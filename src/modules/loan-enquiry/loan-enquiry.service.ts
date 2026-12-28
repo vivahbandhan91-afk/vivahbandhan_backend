@@ -221,6 +221,61 @@ export class LoanEnquiryService {
   }
 
   /**
+   * Retrieve loan enquiries for a specific logged-in user (matched by phone / email)
+   */
+  async findMyEnquiries(userId: string, query: QueryLoanEnquiryDto) {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      select: ['userId', 'phone', 'email'],
+    });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const qb = this.loanRepository.createQueryBuilder('loan');
+    const cleanPhone = user.phone?.replace(/[^0-9]/g, '').slice(-10);
+
+    if (cleanPhone && user.email) {
+      qb.where(
+        '(loan.phone = :rawPhone OR RIGHT(loan.phone, 10) = :cleanPhone OR LOWER(loan.email) = :email)',
+        {
+          rawPhone: user.phone,
+          cleanPhone,
+          email: user.email.toLowerCase(),
+        },
+      );
+    } else if (cleanPhone) {
+      qb.where('(loan.phone = :rawPhone OR RIGHT(loan.phone, 10) = :cleanPhone)', {
+        rawPhone: user.phone,
+        cleanPhone,
+      });
+    } else if (user.email) {
+      qb.where('LOWER(loan.email) = :email', {
+        email: user.email.toLowerCase(),
+      });
+    } else {
+      return { total: 0, data: [] };
+    }
+
+    if (query.status) {
+      qb.andWhere('loan.status = :status', { status: query.status });
+    }
+    if (query.search) {
+      qb.andWhere(
+        '(loan.fullName LIKE :search OR loan.loanId LIKE :search OR loan.selectedBank LIKE :search)',
+        { search: `%${query.search}%` },
+      );
+    }
+
+    qb.orderBy('loan.createdAt', 'DESC');
+    const rows = await qb.getMany();
+    return {
+      total: rows.length,
+      data: rows.map((item) => this.formatEnquiry(item)),
+    };
+  }
+
+  /**
    * Internal helper to retrieve a loan enquiry entity by loanId or numeric id
    */
   private async getEntityByLoanId(loanId: string): Promise<LoanEnquiry> {

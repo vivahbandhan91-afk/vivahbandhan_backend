@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   Query,
+  Req,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -25,6 +26,7 @@ import { QueryLoanEnquiryDto } from './dto/query-loan-enquiry.dto';
 import { UserJwtAuthGuard } from '../../common/guards/user-jwt-auth.guard';
 import { UserOrAdminJwtAuthGuard } from '../../common/guards/user-or-admin-jwt-auth.guard';
 import { AdminJwtAuthGuard } from '../../common/guards/admin-jwt-auth.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Throttle } from '@nestjs/throttler';
 
@@ -47,16 +49,41 @@ export class LoanEnquiryController {
     };
   }
 
+  @UseGuards(UserJwtAuthGuard)
+  @ApiBearerAuth('user-jwt')
+  @Get(['my-enquiries', 'my', 'mine'])
+  @ApiOperation({
+    summary: 'Get loan enquiries submitted by the logged-in user (synced with Admin status updates)',
+  })
+  @ApiResponse({ status: 200, description: 'User loan enquiries retrieved successfully' })
+  async getMyLoanEnquiries(
+    @CurrentUser('userId') userId: string,
+    @Query() query: QueryLoanEnquiryDto,
+  ) {
+    const result = await this.loanService.findMyEnquiries(userId, query);
+    return {
+      message: 'My loan enquiries retrieved successfully.',
+      data: result,
+    };
+  }
+
   @UseGuards(UserOrAdminJwtAuthGuard)
   @ApiBearerAuth('admin-jwt')
   @ApiBearerAuth('user-jwt')
   @Get('getAll')
   @ApiOperation({
-    summary: 'Get all loan enquiries with pagination & status summary (Admin & User accessible)',
+    summary: 'Get all loan enquiries with pagination & status summary (Admin sees all; User sees own)',
   })
   @ApiResponse({ status: 200, description: 'Loan enquiries retrieved successfully' })
   @ApiResponse({ status: 401, description: 'Authentication required' })
-  async getAll(@Query() query: QueryLoanEnquiryDto) {
+  async getAll(@Query() query: QueryLoanEnquiryDto, @Req() req: any) {
+    if (req?.authActorType === 'user' && req?.user?.userId) {
+      const result = await this.loanService.findMyEnquiries(req.user.userId, query);
+      return {
+        message: 'Loan enquiries retrieved successfully.',
+        data: result,
+      };
+    }
     const result = await this.loanService.findAll(query);
     return {
       message: 'Loan enquiries retrieved successfully.',

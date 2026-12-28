@@ -56,6 +56,21 @@ export class ChatService {
       throw new NotFoundException(`Recipient user '${toUserId}' not found or is inactive`);
     }
 
+    // Check user-to-user block
+    try {
+      const blockedRows = await this.userRepository.manager.query(
+        'SELECT id FROM user_blocks WHERE (blockerUserId = ? AND blockedUserId = ?) OR (blockerUserId = ? AND blockedUserId = ?) LIMIT 1',
+        [senderUserId, toUserId, toUserId, senderUserId],
+      );
+      if (blockedRows && blockedRows.length > 0) {
+        throw new ForbiddenException(
+          'You cannot send a message because one of you has blocked the other.',
+        );
+      }
+    } catch (err: any) {
+      if (err instanceof ForbiddenException) throw err;
+    }
+
     // 2. Validate chat quota (5 free messages trial for free users, unlimited for paid subscribers)
     const quota = await this.getChatQuota(senderUserId);
 

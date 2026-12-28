@@ -43,7 +43,7 @@ export class GeneralEnquiryService implements OnModuleInit {
           phone VARCHAR(20) NOT NULL,
           email VARCHAR(150) NULL,
           message TEXT NOT NULL,
-          status ENUM('PENDING', 'CONTACTED', 'RESOLVED', 'CLOSED') NOT NULL DEFAULT 'PENDING',
+          status ENUM('new', 'contacted') NOT NULL DEFAULT 'new',
           adminNotes TEXT NULL,
           createdAt DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
           updatedAt DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
@@ -87,7 +87,7 @@ export class GeneralEnquiryService implements OnModuleInit {
       phone: dto.phone.trim(),
       email: dto.email?.trim() || undefined,
       message: rawMessage,
-      status: GeneralEnquiryStatus.PENDING,
+      status: GeneralEnquiryStatus.NEW,
     });
 
     try {
@@ -128,14 +128,13 @@ export class GeneralEnquiryService implements OnModuleInit {
 
     qb.orderBy('enq.createdAt', 'DESC').skip(skip).take(limit);
 
-    const [[items, total], pendingCount, contactedCount, resolvedCount, closedCount] =
-      await Promise.all([
-        qb.getManyAndCount(),
-        this.enquiryRepository.count({ where: { status: GeneralEnquiryStatus.PENDING } }),
-        this.enquiryRepository.count({ where: { status: GeneralEnquiryStatus.CONTACTED } }),
-        this.enquiryRepository.count({ where: { status: GeneralEnquiryStatus.RESOLVED } }),
-        this.enquiryRepository.count({ where: { status: GeneralEnquiryStatus.CLOSED } }),
-      ]);
+    const [[items, total], newCount, contactedCount] = await Promise.all([
+      qb.getManyAndCount(),
+      this.enquiryRepository.count({ where: { status: GeneralEnquiryStatus.NEW } }),
+      this.enquiryRepository.count({
+        where: { status: GeneralEnquiryStatus.CONTACTED },
+      }),
+    ]);
 
     return {
       items,
@@ -145,10 +144,8 @@ export class GeneralEnquiryService implements OnModuleInit {
       totalPages: Math.ceil(total / limit),
       summary: {
         total,
-        pending: pendingCount,
+        new: newCount,
         contacted: contactedCount,
-        resolved: resolvedCount,
-        closed: closedCount,
       },
     };
   }

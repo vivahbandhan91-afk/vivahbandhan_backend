@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { GeneralEnquiryStatus } from '../entities/general-enquiry.entity';
 
@@ -20,8 +20,11 @@ export class QueryGeneralEnquiryDto {
 
   @ApiPropertyOptional({
     enum: GeneralEnquiryStatus,
-    description: 'Filter enquiries by status',
+    description: 'Filter enquiries by status (new or contacted)',
   })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   @IsEnum(GeneralEnquiryStatus)
   @IsOptional()
   status?: GeneralEnquiryStatus;

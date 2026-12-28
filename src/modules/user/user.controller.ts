@@ -4,6 +4,7 @@ import {
   Body,
   Get,
   Patch,
+  Delete,
   Param,
   Query,
   Req,
@@ -31,6 +32,7 @@ import { ChangeUserPasswordDto } from './dto/change-user-password.dto';
 import { ForgotPasswordUserDto } from './dto/forgot-password-user.dto';
 import { VerifyForgotPasswordOtpDto } from './dto/verify-forgot-password-otp.dto';
 import { ResetPasswordUserDto } from './dto/reset-password-user.dto';
+import { ReportUserDto } from './dto/report-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateProfileStatusDto } from './dto/update-profile-status.dto';
 import { UserQueryDto } from './dto/user-query.dto';
@@ -180,8 +182,11 @@ export class UserController {
     description: 'Returns only male matrimonial users with optional pagination, search and filters.',
   })
   @ApiResponse({ status: 200, description: 'Male profiles retrieved successfully' })
-  getMaleUsers(@Query() query: UserQueryDto) {
-    return this.userService.getUsersByGender(UserGender.MALE, query);
+  getMaleUsers(@Query() query: UserQueryDto, @Req() req: any) {
+    return this.userService.getUsersByGender(UserGender.MALE, query, {
+      actorType: req?.authActorType,
+      userId: req?.user?.userId,
+    });
   }
 
   // ---------------- 2. FEMALE / BRIDES ONLY PROFILES API ---------------- //
@@ -195,8 +200,11 @@ export class UserController {
     description: 'Returns only female matrimonial users with optional pagination, search and filters.',
   })
   @ApiResponse({ status: 200, description: 'Female profiles retrieved successfully' })
-  getFemaleUsers(@Query() query: UserQueryDto) {
-    return this.userService.getUsersByGender(UserGender.FEMALE, query);
+  getFemaleUsers(@Query() query: UserQueryDto, @Req() req: any) {
+    return this.userService.getUsersByGender(UserGender.FEMALE, query, {
+      actorType: req?.authActorType,
+      userId: req?.user?.userId,
+    });
   }
 
   @UseGuards(UserJwtAuthGuard)
@@ -240,5 +248,68 @@ export class UserController {
     @Body() dto: UpdateProfileStatusDto,
   ) {
     return this.userService.updateProfileStatus(id, dto.profile_status);
+  }
+
+  // ---------------- BLOCK & REPORT USER (PREMIUM / LUXOR) ---------------- //
+
+  @UseGuards(UserJwtAuthGuard)
+  @ApiBearerAuth('user-jwt')
+  @Post('block/:targetUserId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Block a matrimonial user (Premium & Luxor plans only)' })
+  @ApiResponse({ status: 200, description: 'User blocked successfully' })
+  @ApiResponse({ status: 403, description: 'Upgrade required (Premium/Luxor only)' })
+  blockUser(
+    @CurrentUser('userId') userId: string,
+    @Param('targetUserId') targetUserId: string,
+  ) {
+    return this.userService.blockUser(userId, targetUserId);
+  }
+
+  @UseGuards(UserJwtAuthGuard)
+  @ApiBearerAuth('user-jwt')
+  @Delete('unblock/:targetUserId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Unblock a previously blocked user' })
+  unblockUser(
+    @CurrentUser('userId') userId: string,
+    @Param('targetUserId') targetUserId: string,
+  ) {
+    return this.userService.unblockUser(userId, targetUserId);
+  }
+
+  @UseGuards(UserJwtAuthGuard)
+  @ApiBearerAuth('user-jwt')
+  @Post('unblock/:targetUserId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Unblock a previously blocked user (POST alias)' })
+  unblockUserPost(
+    @CurrentUser('userId') userId: string,
+    @Param('targetUserId') targetUserId: string,
+  ) {
+    return this.userService.unblockUser(userId, targetUserId);
+  }
+
+  @UseGuards(UserJwtAuthGuard)
+  @ApiBearerAuth('user-jwt')
+  @Get('blocked')
+  @ApiOperation({ summary: 'Get list of users blocked by logged-in user' })
+  getBlockedUsers(@CurrentUser('userId') userId: string) {
+    return this.userService.getBlockedUsers(userId);
+  }
+
+  @UseGuards(UserJwtAuthGuard)
+  @ApiBearerAuth('user-jwt')
+  @Post('report/:targetUserId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Report a matrimonial user (Premium & Luxor plans only)' })
+  @ApiResponse({ status: 200, description: 'User reported successfully' })
+  @ApiResponse({ status: 403, description: 'Upgrade required (Premium/Luxor only)' })
+  reportUser(
+    @CurrentUser('userId') userId: string,
+    @Param('targetUserId') targetUserId: string,
+    @Body() dto: ReportUserDto,
+  ) {
+    return this.userService.reportUser(userId, targetUserId, dto);
   }
 }

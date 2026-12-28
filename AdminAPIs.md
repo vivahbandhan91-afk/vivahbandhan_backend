@@ -307,9 +307,10 @@
 ## 6. Admin — General Enquiries & Loan Enquiries
 
 ### 6.1 General Enquiries (Admin)
-- **Get All:** `GET` `/api/general-enquiry/admin/all` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "General enquiries retrieved successfully.", "data": { "enquiries": [], "total": 0 } }`
-- **Get One:** `GET` `/api/general-enquiry/admin/get/:id` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "General enquiry details retrieved successfully.", "data": { "id": 1 } }`
-- **Update Status:** `PATCH` `/api/general-enquiry/admin/status/:id` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** `{ "status": "resolved", "adminNotes": "Called customer" }` | **SUCCESS (`200 OK`):** `{ "success": true, "message": "General enquiry status updated successfully.", "data": { "id": 1 } }`
+*(Only 2 statuses allowed: `"new"` and `"contacted"`)*
+- **Get All:** `GET` `/api/general-enquiry/admin/all` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "General enquiries retrieved successfully.", "data": { "items": [], "total": 0, "summary": { "total": 0, "new": 0, "contacted": 0 } } }`
+- **Get One:** `GET` `/api/general-enquiry/admin/get/:id` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "General enquiry details retrieved successfully.", "data": { "id": 1, "status": "new" } }`
+- **Update Status:** `PATCH` `/api/general-enquiry/admin/status/:id` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** `{ "status": "contacted", "adminNotes": "Called customer" }` *(Allowed: `"new"`, `"contacted"`)* | **SUCCESS (`200 OK`):** `{ "success": true, "message": "General enquiry status updated successfully.", "data": { "id": 1, "status": "contacted" } }`
 - **Delete:** `DELETE` `/api/general-enquiry/admin/delete/:id` | **AUTHORIZATION:** **Required** (`Bearer <admin_jwt_token>`) | **REQUEST BODY:** None | **SUCCESS (`200 OK`):** `{ "success": true, "message": "General enquiry deleted successfully", "data": null }`
 
 ---

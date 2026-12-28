@@ -938,8 +938,12 @@ export class UserSubscriptionPlanService implements OnModuleInit {
           }),
     };
 
+    const isPaidPlan = Boolean(
+      sub.planName && sub.planName.toLowerCase() !== 'base plan',
+    );
+
     return {
-      isSubscribed: true,
+      isSubscribed: isPaidPlan,
       subscriptionId: sub.id,
       planName: sub.planName,
       status: sub.status,

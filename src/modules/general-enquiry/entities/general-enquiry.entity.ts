@@ -8,10 +8,8 @@ import {
 } from 'typeorm';
 
 export enum GeneralEnquiryStatus {
-  PENDING = 'PENDING',
-  CONTACTED = 'CONTACTED',
-  RESOLVED = 'RESOLVED',
-  CLOSED = 'CLOSED',
+  NEW = 'new',
+  CONTACTED = 'contacted',
 }
 
 @Entity('general_enquiries')
@@ -44,7 +42,7 @@ export class GeneralEnquiry {
   @Column({
     type: 'enum',
     enum: GeneralEnquiryStatus,
-    default: GeneralEnquiryStatus.PENDING,
+    default: GeneralEnquiryStatus.NEW,
   })
   status: GeneralEnquiryStatus;
 

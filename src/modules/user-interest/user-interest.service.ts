@@ -209,6 +209,21 @@ export class UserInterestService implements OnModuleInit {
       throw new NotFoundException(`User with ID '${receiverUserId}' not found`);
     }
 
+    // Check user-to-user block
+    try {
+      const blockedRows = await this.dataSource.query(
+        'SELECT id FROM user_blocks WHERE (blockerUserId = ? AND blockedUserId = ?) OR (blockerUserId = ? AND blockedUserId = ?) LIMIT 1',
+        [senderUserId, receiverUserId, receiverUserId, senderUserId],
+      );
+      if (blockedRows && blockedRows.length > 0) {
+        throw new ForbiddenException(
+          'You cannot send an interest because one of you has blocked the other.',
+        );
+      }
+    } catch (err: any) {
+      if (err instanceof ForbiddenException) throw err;
+    }
+
     // 2. Check existing interest status between these users
     const existing = await this.interestRepository.findOne({
       where: {

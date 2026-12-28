@@ -5,11 +5,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnModuleInit,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { User } from './entities/user.entity';
@@ -26,6 +27,7 @@ import { ChangeUserPasswordDto } from './dto/change-user-password.dto';
 import { ForgotPasswordUserDto } from './dto/forgot-password-user.dto';
 import { VerifyForgotPasswordOtpDto } from './dto/verify-forgot-password-otp.dto';
 import { ResetPasswordUserDto } from './dto/reset-password-user.dto';
+import { ReportUserDto } from './dto/report-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserQueryDto } from './dto/user-query.dto';
 import { ProfileStatus } from '../../common/enums/profile-status.enum';
@@ -38,7 +40,7 @@ import { NotificationService } from '../notification/notification.service';
 import { NotificationType } from '../notification/entities/user-notification.entity';
 
 @Injectable()
-export class UserService {
+export class UserService implements OnModuleInit {
   private readonly logger = new Logger(UserService.name);
 
   constructor(
@@ -52,7 +54,58 @@ export class UserService {
     private readonly cloudinaryService: CloudinaryService,
     private readonly smsService: SmsService,
     private readonly notificationService: NotificationService,
-  ) { }
+  ) {}
+
+  async onModuleInit() {
+    try {
+      await this.userRepository.manager.query(`
+        CREATE TABLE IF NOT EXISTS user_blocks (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          blockerUserId VARCHAR(30) NOT NULL,
+          blockedUserId VARCHAR(30) NOT NULL,
+          createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uniq_user_block (blockerUserId, blockedUserId)
+        )
+      `);
+      await this.userRepository.manager.query(`
+        CREATE TABLE IF NOT EXISTS user_reports (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          reporterUserId VARCHAR(30) NOT NULL,
+          reportedUserId VARCHAR(30) NOT NULL,
+          reason VARCHAR(200) NOT NULL,
+          details TEXT NULL,
+          status VARCHAR(30) DEFAULT 'pending',
+          createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+      `);
+    } catch (err: any) {
+      this.logger.warn(
+        `Could not ensure user_blocks/user_reports tables: ${err.message}`,
+      );
+    }
+  }
+
+  private async getExcludedBlockedUserIds(userId?: string): Promise<string[]> {
+    if (!userId) return [];
+    try {
+      const rows = await this.userRepository.manager.query(
+        'SELECT blockerUserId, blockedUserId FROM user_blocks WHERE blockerUserId = ? OR blockedUserId = ?',
+        [userId, userId],
+      );
+      const excluded = new Set<string>();
+      for (const row of rows || []) {
+        if (row.blockerUserId && row.blockerUserId !== userId) {
+          excluded.add(String(row.blockerUserId));
+        }
+        if (row.blockedUserId && row.blockedUserId !== userId) {
+          excluded.add(String(row.blockedUserId));
+        }
+      }
+      return Array.from(excluded);
+    } catch {
+      return [];
+    }
+  }
 
   /**
    * Helper: Generate unique matrimonial userId starting with KU + 6 digits (e.g. KU123456)
@@ -349,10 +402,12 @@ export class UserService {
     };
 
     const token = this.jwtService.sign(payload);
+    const subMap = await this.getActiveSubscriptionMap([user.userId]);
+    const activeSub = subMap.get(user.userId);
 
     return {
       token,
-      user: this.sanitizeUser(user),
+      user: this.attachUserSubscription(this.sanitizeUser(user), activeSub, true),
     };
   }
 
@@ -611,6 +666,15 @@ export class UserService {
   ) {
     const { page, limit } = query;
     const isAdminCaller = caller?.actorType === 'admin';
+    const excludedIds =
+      !isAdminCaller && caller?.userId
+        ? await this.getExcludedBlockedUserIds(caller.userId)
+        : [];
+    const whereClause: any = { isActive: true };
+    if (excludedIds.length > 0) {
+      whereClause.userId = Not(In(excludedIds));
+    }
+
     const mapUsers = async (list: User[]) => {
       const subMap = await this.getActiveSubscriptionMap(list.map((u) => u.userId));
       return list.map((u) =>
@@ -624,7 +688,7 @@ export class UserService {
 
     if (!page || !limit) {
       const users = await this.userRepository.find({
-        where: { isActive: true },
+        where: whereClause,
         order: { createdAt: 'DESC' },
       });
 
@@ -639,7 +703,7 @@ export class UserService {
     const skip = (pageNumber - 1) * limitNumber;
 
     const [users, total] = await this.userRepository.findAndCount({
-      where: { isActive: true },
+      where: whereClause,
       order: { createdAt: 'DESC' },
       skip,
       take: limitNumber,
@@ -657,12 +721,23 @@ export class UserService {
   /**
    * List male or female matrimonial profiles with pagination & filters
    */
-  async getUsersByGender(gender: UserGender, query: UserQueryDto) {
+  async getUsersByGender(
+    gender: UserGender,
+    query: UserQueryDto,
+    caller?: { actorType?: 'user' | 'admin'; userId?: string },
+  ) {
     const { page, limit, search, city, state, religion, caste, minAge, maxAge } = query;
 
     const qb = this.userRepository.createQueryBuilder('user')
       .where('user.isActive = :isActive', { isActive: true })
       .andWhere('user.gender = :gender', { gender });
+
+    if (caller?.actorType !== 'admin' && caller?.userId) {
+      const excludedIds = await this.getExcludedBlockedUserIds(caller.userId);
+      if (excludedIds.length > 0) {
+        qb.andWhere('user.userId NOT IN (:...excludedIds)', { excludedIds });
+      }
+    }
 
     if (search && search.trim()) {
       const term = `%${search.trim().toLowerCase()}%`;
@@ -728,6 +803,119 @@ export class UserService {
       users: users.map((u) =>
         this.attachUserSubscription(this.sanitizePublicUser(u), subMap.get(u.userId), false),
       ),
+    };
+  }
+
+  private async assertBlockAndReportPermission(userId: string): Promise<void> {
+    const subMap = await this.getActiveSubscriptionMap([userId]);
+    const activeSub = subMap.get(userId);
+    const isPaid = Boolean(
+      activeSub && activeSub.planName.toLowerCase() !== 'base plan',
+    );
+    const allowed =
+      isPaid && Boolean(activeSub?.featureConfig?.blockAndReportProfile ?? true);
+    if (!allowed) {
+      throw new ForbiddenException(
+        'Block & Report feature is available only on Premium and Luxor plans. Please upgrade your subscription.',
+      );
+    }
+  }
+
+  async blockUser(blockerUserId: string, targetUserId: string) {
+    const cleanTarget = String(targetUserId || '').trim();
+    if (!cleanTarget || blockerUserId === cleanTarget) {
+      throw new BadRequestException('Invalid target userId');
+    }
+    await this.assertBlockAndReportPermission(blockerUserId);
+
+    const target = await this.userRepository.findOne({
+      where: { userId: cleanTarget },
+      select: ['userId'],
+    });
+    if (!target) {
+      throw new NotFoundException('Target user not found');
+    }
+
+    await this.userRepository.manager.query(
+      'INSERT IGNORE INTO user_blocks (blockerUserId, blockedUserId, createdAt) VALUES (?, ?, ?)',
+      [blockerUserId, cleanTarget, new Date()],
+    );
+
+    return {
+      message: 'User blocked successfully',
+      blockedUserId: cleanTarget,
+    };
+  }
+
+  async unblockUser(blockerUserId: string, targetUserId: string) {
+    const cleanTarget = String(targetUserId || '').trim();
+    await this.userRepository.manager.query(
+      'DELETE FROM user_blocks WHERE blockerUserId = ? AND blockedUserId = ?',
+      [blockerUserId, cleanTarget],
+    );
+    return {
+      message: 'User unblocked successfully',
+      unblockedUserId: cleanTarget,
+    };
+  }
+
+  async getBlockedUsers(blockerUserId: string) {
+    const rows = await this.userRepository.manager.query(
+      'SELECT blockedUserId, createdAt FROM user_blocks WHERE blockerUserId = ? ORDER BY createdAt DESC',
+      [blockerUserId],
+    );
+    const blockedIds = (rows || []).map((r: any) => r.blockedUserId);
+    const users = blockedIds.length
+      ? await this.userRepository.find({
+          where: { userId: In(blockedIds) },
+          select: ['userId', 'first_name', 'last_name', 'profilePhoto', 'city'],
+        })
+      : [];
+    const userMap = new Map(users.map((u) => [u.userId, u]));
+    return {
+      total: (rows || []).length,
+      blockedUsers: (rows || []).map((r: any) => ({
+        userId: r.blockedUserId,
+        blockedAt: r.createdAt,
+        user: userMap.get(r.blockedUserId) || null,
+      })),
+    };
+  }
+
+  async reportUser(
+    reporterUserId: string,
+    targetUserId: string,
+    dto: ReportUserDto,
+  ) {
+    const cleanTarget = String(targetUserId || '').trim();
+    if (!cleanTarget || reporterUserId === cleanTarget) {
+      throw new BadRequestException('Invalid target userId');
+    }
+    await this.assertBlockAndReportPermission(reporterUserId);
+
+    const target = await this.userRepository.findOne({
+      where: { userId: cleanTarget },
+      select: ['userId'],
+    });
+    if (!target) {
+      throw new NotFoundException('Target user not found');
+    }
+
+    await this.userRepository.manager.query(
+      'INSERT INTO user_reports (reporterUserId, reportedUserId, reason, details, status, createdAt) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        reporterUserId,
+        cleanTarget,
+        dto.reason,
+        dto.details || null,
+        'pending',
+        new Date(),
+      ],
+    );
+
+    return {
+      message: 'User reported successfully',
+      reportedUserId: cleanTarget,
     };
   }
 

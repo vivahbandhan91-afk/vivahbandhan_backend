@@ -81,7 +81,9 @@
       "phone": "9876543210",
       "email": "rahul@gmail.com",
       "isActive": true,
-      "profile_status": "unverified"
+      "profile_status": "unverified",
+      "subscriptionPlan": "Base Plan",
+      "isSubscribed": false
     }
   }
 }
@@ -337,6 +339,25 @@
 
 ---
 
+### 2.6 Block / Unblock / Report User (Premium & Luxor Plans Only)
+- **Block User:**
+  - **METHOD:** `POST` | **LINK:** `/api/user/block/:targetUserId` | **AUTHORIZATION:** **Required** (`Bearer <user_jwt_token>`) | **REQUEST BODY:** None
+  - **SUCCESS (`200 OK`):** `{ "success": true, "message": "User blocked successfully", "data": { "blockedUserId": "KU654321" } }`
+  - *(Returns `403 Forbidden` on Base Plan)*
+- **Unblock User:**
+  - **METHOD:** `DELETE` *(or `POST`)* | **LINK:** `/api/user/unblock/:targetUserId` | **AUTHORIZATION:** **Required** (`Bearer <user_jwt_token>`) | **REQUEST BODY:** None
+  - **SUCCESS (`200 OK`):** `{ "success": true, "message": "User unblocked successfully", "data": { "unblockedUserId": "KU654321" } }`
+- **Get Blocked Users:**
+  - **METHOD:** `GET` | **LINK:** `/api/user/blocked` | **AUTHORIZATION:** **Required** (`Bearer <user_jwt_token>`) | **REQUEST BODY:** None
+  - **SUCCESS (`200 OK`):** `{ "success": true, "message": "Operation successful", "data": { "total": 1, "blockedUsers": [] } }`
+- **Report User:**
+  - **METHOD:** `POST` | **LINK:** `/api/user/report/:targetUserId` | **AUTHORIZATION:** **Required** (`Bearer <user_jwt_token>`)
+  - **REQUEST BODY:** `{ "reason": "Fake profile or inappropriate behavior", "details": "Optional additional details" }`
+  - **SUCCESS (`200 OK`):** `{ "success": true, "message": "User reported successfully", "data": { "reportedUserId": "KU654321" } }`
+  - *(Returns `403 Forbidden` on Base Plan)*
+
+---
+
 ## 3. Matrimonial Interests
 
 ### 3.1 Send Interest
@@ -478,7 +499,7 @@
 
 ### 3.8 Get My Interest Quota
 - **METHOD:** `GET`
-- **LINK:** `/api/user/interests/quota`
+- **LINK:** `/api/user/interests/quota` *(or `/api/user/interests/my-quota`)*
 - **AUTHORIZATION:** **Required** (`Authorization: Bearer <user_jwt_token>`)
 - **REQUEST BODY:** None
 - **SUCCESS RESPONSE (`200 OK`):**
@@ -487,9 +508,14 @@
   "success": true,
   "message": "Operation successful",
   "data": {
-    "limit": 10,
+    "isPaid": false,
+    "planName": "Basic Free Tier (0 Plan)",
+    "totalAllowed": 150,
     "used": 2,
-    "remaining": 8
+    "remaining": 148,
+    "dailyLimit": 5,
+    "dailyUsed": 1,
+    "dailyRemaining": 4
   }
 }
 ```
@@ -983,7 +1009,37 @@
   "success": true,
   "message": "Operation successful",
   "data": {
-    "loanId": "LOAN123456"
+    "loanId": "LON123456",
+    "status": "New",
+    "aadhaarNumber": "XXXX XXXX 9012"
+  }
+}
+```
+
+---
+
+### 7.8 Get My Loan Enquiries (Synced with Admin Status Updates)
+- **METHOD:** `GET`
+- **LINK:** `/api/loan/enquiries/my-enquiries` *(or `/api/loan/enquiries/getAll`)*
+- **AUTHORIZATION:** **Required** (`Authorization: Bearer <user_jwt_token>`)
+- **REQUEST BODY:** None
+- **SUCCESS RESPONSE (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "My loan enquiries retrieved successfully.",
+  "data": {
+    "total": 1,
+    "data": [
+      {
+        "loanId": "LON123456",
+        "fullName": "Rajesh Kumar Sharma",
+        "phone": "9876543210",
+        "selectedBank": "State Bank of India",
+        "aadhaarNumber": "XXXX XXXX 9012",
+        "status": "Assigned"
+      }
+    ]
   }
 }
 ```
