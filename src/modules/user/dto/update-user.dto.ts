@@ -185,9 +185,16 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({ example: 2500000 })
   @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  annualIncome?: number;
+  @Transform(({ value }) => {
+    if (value === undefined) return undefined;
+    if (value === null || (typeof value === 'string' && value.trim() === '')) {
+      return null;
+    }
+    return Number(value);
+  })
+  @IsNumber({}, { message: 'Annual income must be a valid number' })
+  @Min(0, { message: 'Annual income cannot be negative' })
+  annualIncome?: number | null;
 
   @ApiPropertyOptional({
     example: 'INR',
@@ -206,18 +213,30 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({ example: 'Bengaluru' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  city?: string;
+  @MaxLength(150)
+  city?: string | null;
 
   @ApiPropertyOptional({ example: 'Karnataka' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  state?: string;
+  @MaxLength(150)
+  state?: string | null;
 
   @ApiPropertyOptional({ example: 'India' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? (value.trim() === '' ? null : value.trim()) : value,
+  )
   @IsString()
-  country?: string;
+  @MaxLength(150)
+  country?: string | null;
 
   @ApiPropertyOptional({ example: 'Looking for an ambitious life partner.' })
   @IsOptional()

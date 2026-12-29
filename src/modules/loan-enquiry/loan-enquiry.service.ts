@@ -4,6 +4,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { JwtService } from '@nestjs/jwt';
 import * as crypto from 'crypto';
 import {
   LoanEnquiry,
@@ -18,6 +19,8 @@ import { QueryLoanEnquiryDto } from './dto/query-loan-enquiry.dto';
 
 @Injectable()
 export class LoanEnquiryService {
+  private readonly jwtService = new JwtService();
+
   constructor(
     @InjectRepository(LoanEnquiry)
     private readonly loanRepository: Repository<LoanEnquiry>,
@@ -25,6 +28,22 @@ export class LoanEnquiryService {
     private readonly userRepository: Repository<User>,
     private readonly notificationService: NotificationService,
   ) {}
+
+  private extractOptionalUserId(authHeader?: string): string | undefined {
+    if (!authHeader || typeof authHeader !== 'string') return undefined;
+    const parts = authHeader.trim().split(' ');
+    if (parts.length !== 2 || parts[0].toLowerCase() !== 'bearer') {
+      return undefined;
+    }
+    try {
+      const secret =
+        process.env.JWT_USER_SECRET || 'vivah_bandhan_user_secret_jwt_key_2026';
+      const payload: any = this.jwtService.verify(parts[1], { secret });
+      return payload?.userId || payload?.sub || undefined;
+    } catch {
+      return undefined;
+    }
+  }
 
   private getEncryptionKey(): Buffer {
     const secret =
@@ -98,12 +117,14 @@ export class LoanEnquiryService {
   /**
    * Submit a new loan enquiry with instant single-query insert
    */
-  async create(dto: CreateLoanEnquiryDto): Promise<any> {
+  async create(dto: CreateLoanEnquiryDto, authHeader?: string): Promise<any> {
     const digits = Math.floor(100000 + Math.random() * 900000);
     const loanId = `LON${digits}`;
+    const userId = this.extractOptionalUserId(authHeader);
 
     const enquiry = this.loanRepository.create({
       ...dto,
+      userId,
       aadhaarNumber: this.encryptAadhaar(dto.aadhaarNumber),
       loanId,
       status: dto.status || LoanStatus.NEW,
@@ -237,24 +258,30 @@ export class LoanEnquiryService {
 
     if (cleanPhone && user.email) {
       qb.where(
-        '(loan.phone = :rawPhone OR RIGHT(loan.phone, 10) = :cleanPhone OR LOWER(loan.email) = :email)',
+        '(loan.userId = :userId OR loan.phone = :rawPhone OR RIGHT(loan.phone, 10) = :cleanPhone OR LOWER(loan.email) = :email)',
         {
+          userId,
           rawPhone: user.phone,
           cleanPhone,
           email: user.email.toLowerCase(),
         },
       );
     } else if (cleanPhone) {
-      qb.where('(loan.phone = :rawPhone OR RIGHT(loan.phone, 10) = :cleanPhone)', {
-        rawPhone: user.phone,
-        cleanPhone,
-      });
+      qb.where(
+        '(loan.userId = :userId OR loan.phone = :rawPhone OR RIGHT(loan.phone, 10) = :cleanPhone)',
+        {
+          userId,
+          rawPhone: user.phone,
+          cleanPhone,
+        },
+      );
     } else if (user.email) {
-      qb.where('LOWER(loan.email) = :email', {
+      qb.where('(loan.userId = :userId OR LOWER(loan.email) = :email)', {
+        userId,
         email: user.email.toLowerCase(),
       });
     } else {
-      return { total: 0, data: [] };
+      qb.where('loan.userId = :userId', { userId });
     }
 
     if (query.status) {

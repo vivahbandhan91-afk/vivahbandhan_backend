@@ -37,6 +37,10 @@ export class LoanEnquiry {
   @Column({ unique: true, length: 50 })
   loanId: string; // e.g. LON123456
 
+  @Index()
+  @Column({ nullable: true, length: 30 })
+  userId?: string;
+
   @Column({ length: 50 })
   fullName: string;
 

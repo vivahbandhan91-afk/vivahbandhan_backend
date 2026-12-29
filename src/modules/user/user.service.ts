@@ -726,7 +726,7 @@ export class UserService implements OnModuleInit {
     query: UserQueryDto,
     caller?: { actorType?: 'user' | 'admin'; userId?: string },
   ) {
-    const { page, limit, search, city, state, religion, caste, minAge, maxAge } = query;
+    const { page, limit, search, city, state, country, religion, caste, minAge, maxAge } = query;
 
     const qb = this.userRepository.createQueryBuilder('user')
       .where('user.isActive = :isActive', { isActive: true })
@@ -753,6 +753,10 @@ export class UserService implements OnModuleInit {
 
     if (state && state.trim()) {
       qb.andWhere('LOWER(user.state) LIKE :state', { state: `%${state.trim().toLowerCase()}%` });
+    }
+
+    if (country && country.trim()) {
+      qb.andWhere('LOWER(user.country) LIKE :country', { country: `%${country.trim().toLowerCase()}%` });
     }
 
     if (religion && religion.trim()) {
@@ -960,8 +964,10 @@ export class UserService implements OnModuleInit {
       'education',
       'educationInstitute',
       'profession',
+      'annualIncome',
       'city',
       'state',
+      'country',
       'aboutMe',
       'relativeName',
       'relation',

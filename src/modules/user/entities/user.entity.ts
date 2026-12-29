@@ -111,13 +111,13 @@ export class User {
   @Column({ default: 'INR', length: 10 })
   incomeCurrency: string;
 
-  @Column({ nullable: true, length: 100 })
+  @Column({ nullable: true, length: 150 })
   city: string;
 
-  @Column({ nullable: true, length: 100 })
+  @Column({ nullable: true, length: 150 })
   state: string;
 
-  @Column({ default: 'India', length: 100 })
+  @Column({ default: 'India', length: 150 })
   country: string;
 
   @Column({ type: 'text', nullable: true })

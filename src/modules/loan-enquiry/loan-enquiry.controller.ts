@@ -41,8 +41,8 @@ export class LoanEnquiryController {
   @ApiOperation({ summary: 'Submit a new loan enquiry (Public)' })
   @ApiResponse({ status: 201, description: 'Loan enquiry submitted successfully' })
   @ApiResponse({ status: 400, description: 'Validation failed' })
-  async create(@Body() dto: CreateLoanEnquiryDto) {
-    const data = await this.loanService.create(dto);
+  async create(@Body() dto: CreateLoanEnquiryDto, @Req() req: any) {
+    const data = await this.loanService.create(dto, req?.headers?.authorization);
     return {
       message: 'Loan enquiry submitted successfully.',
       data,

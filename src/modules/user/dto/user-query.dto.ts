@@ -32,6 +32,11 @@ export class UserQueryDto {
   @IsString()
   state?: string;
 
+  @ApiPropertyOptional({ example: 'India', description: 'Filter by country' })
+  @IsOptional()
+  @IsString()
+  country?: string;
+
   @ApiPropertyOptional({ example: 'Hindu', description: 'Filter by religion' })
   @IsOptional()
   @IsString()
