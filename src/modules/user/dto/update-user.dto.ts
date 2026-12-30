@@ -11,7 +11,7 @@ import {
   IsArray,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import { UserGender } from '../../../common/enums/user-gender.enum';
 import { MaritalStatus } from '../../../common/enums/marital-status.enum';
 
@@ -21,7 +21,11 @@ export class UpdateUserDto {
     description: 'First name of user (alphabetical characters and spaces only)',
   })
   @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return trimmed === '' ? undefined : trimmed;
+  })
   @IsString()
   @Matches(/^[A-Za-z ]+$/, {
     message: 'First name must contain only alphabetical characters and spaces',
@@ -46,24 +50,42 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({ example: '1998-05-15' })
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
+  )
   dateOfBirth?: string;
 
   @ApiPropertyOptional({ example: 'rahul.new@example.com' })
   @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim().toLowerCase();
+    return trimmed === '' ? undefined : trimmed;
+  })
   @IsEmail()
   email?: string;
 
   @ApiPropertyOptional({ enum: UserGender })
   @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim().toLowerCase();
+    return trimmed === '' ? undefined : trimmed;
+  })
   @IsEnum(UserGender, { message: 'gender must be one of: male, female, other' })
   gender?: UserGender;
 
   @ApiPropertyOptional({ example: 178 })
   @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  height?: number;
+  @Transform(({ value }) => {
+    if (value === undefined) return undefined;
+    if (value === null || (typeof value === 'string' && value.trim() === '')) {
+      return null;
+    }
+    return Number(value);
+  })
+  @IsNumber({}, { message: 'Height must be a valid number' })
+  height?: number | null;
 
   @ApiPropertyOptional({ example: 'Hindi' })
   @IsOptional()
@@ -164,7 +186,11 @@ export class UpdateUserDto {
 
   @ApiPropertyOptional({ enum: MaritalStatus })
   @IsOptional()
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @Transform(({ value }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim().toLowerCase();
+    return trimmed === '' ? undefined : trimmed;
+  })
   @IsEnum(MaritalStatus, { message: 'maritalStatus must be one of: single, divorced, widowed' })
   maritalStatus?: MaritalStatus;
 

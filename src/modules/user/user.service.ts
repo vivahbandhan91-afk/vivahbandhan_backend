@@ -58,6 +58,45 @@ export class UserService implements OnModuleInit {
 
   async onModuleInit() {
     try {
+      const cols = await this.userRepository.manager.query('SHOW COLUMNS FROM `users`');
+      const colNames = (cols || []).map((c: any) => c.Field);
+      const missingMigrations: Array<{ name: string; sql: string }> = [
+        {
+          name: 'incomeCurrency',
+          sql: "ALTER TABLE `users` ADD COLUMN `incomeCurrency` VARCHAR(10) NOT NULL DEFAULT 'INR' AFTER `annualIncome`",
+        },
+        {
+          name: 'handledBy',
+          sql: 'ALTER TABLE `users` ADD COLUMN `handledBy` VARCHAR(50) NULL',
+        },
+        {
+          name: 'relativeName',
+          sql: 'ALTER TABLE `users` ADD COLUMN `relativeName` VARCHAR(100) NULL',
+        },
+        {
+          name: 'relation',
+          sql: 'ALTER TABLE `users` ADD COLUMN `relation` VARCHAR(50) NULL',
+        },
+        {
+          name: 'livingWith',
+          sql: 'ALTER TABLE `users` ADD COLUMN `livingWith` VARCHAR(100) NULL',
+        },
+        {
+          name: 'educationInstitute',
+          sql: 'ALTER TABLE `users` ADD COLUMN `educationInstitute` VARCHAR(150) NULL',
+        },
+        {
+          name: 'country',
+          sql: "ALTER TABLE `users` ADD COLUMN `country` VARCHAR(150) NOT NULL DEFAULT 'India'",
+        },
+      ];
+      for (const item of missingMigrations) {
+        if (!colNames.includes(item.name)) {
+          await this.userRepository.manager.query(item.sql);
+          this.logger.log(`Added missing column \`${item.name}\` to \`users\` table.`);
+        }
+      }
+
       await this.userRepository.manager.query(`
         CREATE TABLE IF NOT EXISTS user_blocks (
           id INT AUTO_INCREMENT PRIMARY KEY,
@@ -951,6 +990,7 @@ export class UserService implements OnModuleInit {
     // Apply allowed body fields (supporting clearing optional fields with "" or null)
     const clearableFields = new Set([
       'last_name',
+      'height',
       'motherTongue',
       'religion',
       'caste',
@@ -967,7 +1007,6 @@ export class UserService implements OnModuleInit {
       'annualIncome',
       'city',
       'state',
-      'country',
       'aboutMe',
       'relativeName',
       'relation',
@@ -981,7 +1020,9 @@ export class UserService implements OnModuleInit {
       if (val === undefined) return;
 
       if (val === null || val === '') {
-        if (clearableFields.has(key)) {
+        if (key === 'country') {
+          user.country = 'India';
+        } else if (clearableFields.has(key)) {
           if (key === 'livingWith' || key === 'living_with' || key === 'living with') {
             user.livingWith = null;
           } else {
