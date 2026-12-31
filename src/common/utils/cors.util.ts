@@ -4,11 +4,12 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://api.kalyanutsav.com',
   'https://vivahbandhan-backend.onrender.com',
   'https://vivah-bandhan-user.vercel.app',
+  'https://vivha-bandhan-admin.vercel.app',
 ];
 
 const ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
   /^https:\/\/([a-z0-9-]+\.)*kalyanutsav\.com$/i,
-  /^https:\/\/(vivah-bandhan|kalyanutsav)[a-z0-9-]*\.vercel\.app$/i,
+  /^https:\/\/(vivah-?bandhan|vivha-?bandhan|vivah-?vendor|vivha-?vendor|kalyanutsav)[a-z0-9-]*\.vercel\.app$/i,
   /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
 ];
 

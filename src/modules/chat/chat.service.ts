@@ -29,8 +29,62 @@ export class ChatService {
   ) {}
 
   /**
-   * Send a direct 1-to-1 message with quota validation
-   * (5 free trial messages for unsubscribed users, unlimited/plan limits for subscribed users)
+   * Enforce that both users have active chat-enabled subscriptions (chatsAccess: true)
+   * and a mutually accepted interest (status = 'accepted') in either direction.
+   */
+  private async ensureConnectedChatAccess(
+    currentUserId: string,
+    targetUserId: string,
+  ) {
+    // 1. Check user-to-user block
+    try {
+      const blockedRows = await this.userRepository.manager.query(
+        'SELECT id FROM user_blocks WHERE (blockerUserId = ? AND blockedUserId = ?) OR (blockerUserId = ? AND blockedUserId = ?) LIMIT 1',
+        [currentUserId, targetUserId, targetUserId, currentUserId],
+      );
+      if (blockedRows && blockedRows.length > 0) {
+        throw new ForbiddenException(
+          'You cannot chat because one of you has blocked the other.',
+        );
+      }
+    } catch (err: any) {
+      if (err instanceof ForbiddenException) throw err;
+    }
+
+    // 2. Require BOTH users to have an active subscription with chatsAccess: true
+    const [currentChat, targetChat] = await Promise.all([
+      this.subscriptionPlanService.canChat(currentUserId),
+      this.subscriptionPlanService.canChat(targetUserId),
+    ]);
+
+    if (!currentChat?.canChat) {
+      throw new ForbiddenException(
+        currentChat?.reason ||
+          'Direct chat is only available on Premium and Luxor subscription plans. Please upgrade your plan.',
+      );
+    }
+
+    if (!targetChat?.canChat) {
+      throw new ForbiddenException(
+        'You can chat only when both users have an active Premium or Luxor subscription plan.',
+      );
+    }
+
+    // 3. Require a mutually accepted/connected user_interests record (either direction)
+    const acceptedRows = await this.userRepository.manager.query(
+      "SELECT id FROM user_interests WHERE status = 'accepted' AND ((senderUserId = ? AND receiverUserId = ?) OR (senderUserId = ? AND receiverUserId = ?)) LIMIT 1",
+      [currentUserId, targetUserId, targetUserId, currentUserId],
+    );
+
+    if (!acceptedRows || acceptedRows.length === 0) {
+      throw new ForbiddenException(
+        'You can chat only after your interest request is accepted and both users are connected.',
+      );
+    }
+  }
+
+  /**
+   * Send a direct 1-to-1 message (requires both users subscribed with chatsAccess and mutually accepted interest)
    */
   async sendMessage(senderUserId: string, dto: SendMessageDto) {
     const toUserId = (dto.toUserId || dto.receiverId || '').trim();
@@ -56,30 +110,10 @@ export class ChatService {
       throw new NotFoundException(`Recipient user '${toUserId}' not found or is inactive`);
     }
 
-    // Check user-to-user block
-    try {
-      const blockedRows = await this.userRepository.manager.query(
-        'SELECT id FROM user_blocks WHERE (blockerUserId = ? AND blockedUserId = ?) OR (blockerUserId = ? AND blockedUserId = ?) LIMIT 1',
-        [senderUserId, toUserId, toUserId, senderUserId],
-      );
-      if (blockedRows && blockedRows.length > 0) {
-        throw new ForbiddenException(
-          'You cannot send a message because one of you has blocked the other.',
-        );
-      }
-    } catch (err: any) {
-      if (err instanceof ForbiddenException) throw err;
-    }
+    // 2. Enforce block check, both users' chatsAccess subscription, and accepted interest
+    await this.ensureConnectedChatAccess(senderUserId, toUserId);
 
-    // 2. Validate chat quota (5 free messages trial for free users, unlimited for paid subscribers)
     const quota = await this.getChatQuota(senderUserId);
-
-    if (!quota.allowed && !quota.canChat) {
-      throw new ForbiddenException(
-        quota.reason ||
-          'Message limit exceeded. Please subscribe to a Premium or Luxor plan to continue chatting.',
-      );
-    }
 
     // 3. Create and save message
     const chatMessage = this.chatMessageRepository.create({
@@ -281,6 +315,9 @@ export class ChatService {
       throw new NotFoundException(`User '${targetUserId}' not found`);
     }
 
+    // Enforce both users' chatsAccess subscription and mutually accepted interest
+    await this.ensureConnectedChatAccess(userId, targetUserId);
+
     const qb = this.chatMessageRepository
       .createQueryBuilder('msg')
       .where(
@@ -418,30 +455,20 @@ export class ChatService {
       this.logger.warn(`Error checking subscription for user ${userId}: ${err.message}`);
     }
 
-    // Free / Base plan user: check 5 free messages trial
-    const sentCount = await this.chatMessageRepository.count({
-      where: { senderUserId: userId },
-    });
-
-    const FREE_LIMIT = 5;
-    const remaining = Math.max(0, FREE_LIMIT - sentCount);
-    const hasRemaining = remaining > 0;
-
+    // Free / Base plan user: Chat is disabled
     return {
-      allowed: hasRemaining,
-      canChat: hasRemaining,
+      allowed: false,
+      canChat: false,
       isSubscribed: false,
-      planName: hasRemaining ? 'Free Trial (5 Messages)' : 'Base Plan',
+      planName: 'Base Plan',
       isUnlimited: false,
-      total: FREE_LIMIT,
-      used: sentCount,
-      remaining,
-      message: hasRemaining
-        ? `You have ${remaining} free trial message${remaining === 1 ? '' : 's'} remaining.`
-        : 'You have exhausted your 5 free trial messages. Please upgrade to a Premium or Luxor subscription plan to continue chatting.',
-      reason: hasRemaining
-        ? undefined
-        : 'You have exhausted your 5 free trial messages. Please upgrade to a Premium or Luxor subscription plan to continue chatting.',
+      total: 0,
+      used: 0,
+      remaining: 0,
+      message:
+        'Direct chat is only available on Premium and Luxor subscription plans. Please upgrade your plan.',
+      reason:
+        'Direct chat is only available on Premium and Luxor subscription plans. Please upgrade your plan.',
     };
   }
 }

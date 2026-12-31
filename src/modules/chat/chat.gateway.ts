@@ -172,18 +172,34 @@ export class ChatGateway
   }
 
   /**
-   * Event: Send direct message from user to user
+   * Event: Send direct message from user to user (supports both 'sendMessage' and 'send_message')
    */
   @SubscribeMessage('sendMessage')
   async handleSendMessage(
     @ConnectedSocket() client: Socket,
     @MessageBody() dto: SendMessageDto,
   ) {
+    return this.processSendMessage(client, dto, 'sendMessage');
+  }
+
+  @SubscribeMessage('send_message')
+  async handleSendMessageSnakeCase(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() dto: SendMessageDto,
+  ) {
+    return this.processSendMessage(client, dto, 'send_message');
+  }
+
+  private async processSendMessage(
+    client: Socket,
+    dto: SendMessageDto,
+    eventName: 'sendMessage' | 'send_message',
+  ) {
     const senderUserId = client.data?.userId;
 
     if (!senderUserId) {
       client.emit('chatError', {
-        event: 'sendMessage',
+        event: eventName,
         message: 'Unauthorized: User not authenticated on this socket',
       });
       return;
@@ -195,7 +211,7 @@ export class ChatGateway
 
       if (!toUserId || !messageText) {
         client.emit('chatError', {
-          event: 'sendMessage',
+          event: eventName,
           message: 'Recipient userId (toUserId/receiverId) and message text are required',
         });
         return;
@@ -205,7 +221,7 @@ export class ChatGateway
       dto.toUserId = toUserId;
       dto.message = messageText;
 
-      // Save message and validate quota (5 free trial / plan limit)
+      // Save message and validate both users' subscriptions + accepted interest
       const result = await this.chatService.sendMessage(senderUserId, dto);
 
       const recipientRoom = `user_${toUserId}`;
@@ -260,7 +276,7 @@ export class ChatGateway
     } catch (err: any) {
       this.logger.error(`Error sending message from ${senderUserId}: ${err.message}`);
       client.emit('chatError', {
-        event: 'sendMessage',
+        event: eventName,
         error: err.name || 'ChatError',
         message: err.message || 'Failed to send message',
         statusCode: err.status || 400,
