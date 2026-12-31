@@ -534,7 +534,97 @@
 {
   "success": true,
   "message": "Subscription plans retrieved successfully",
-  "data": []
+  "data": [
+    {
+      "id": 15,
+      "name": "Base Plan",
+      "price": 0,
+      "originalPrice": 299,
+      "duration": 30,
+      "features": [
+        "Short Name Display (DOB Hidden)",
+        "Send up to 150 Interests / Month (5 daily)",
+        "1 Profile Photo Allowed",
+        "Matchmaking Compatibility Score",
+        "No Direct Contact Number Views",
+        "Chats Access: Disabled"
+      ],
+      "featureConfig": {
+        "contactViewLimit": 0,
+        "interestsTotal": 150,
+        "dailyInterestLimit": 5,
+        "profilePicsAllowed": 1,
+        "whoViewedProfileCount": 0,
+        "chatsAccess": false
+      }
+    },
+    {
+      "id": 16,
+      "name": "Premium Plan",
+      "price": 499,
+      "originalPrice": 1599,
+      "duration": 90,
+      "features": [
+        "Full Name & Full DOB Display",
+        "Send up to 500 Interests / 3 months (25 daily)",
+        "1 Profile Photo Allowed",
+        "Compatibility Score with 1:1 preference mapping",
+        "View up to 75 Verified Contact Numbers",
+        "Open Direct Real-time Chat Access",
+        "Search Bar & Filters Visibility",
+        "Astrology Matchmaking & Horoscope Details",
+        "Horoscope, Family details, Hobbies & Income visible",
+        "Block & Report Profile Actions Allowed"
+      ],
+      "featureConfig": {
+        "profilePicVerification": "Admin verified",
+        "contactViewLimit": 75,
+        "interestsTotal": 500,
+        "dailyInterestLimit": 25,
+        "spotlight": "x",
+        "profilePicsAllowed": 1,
+        "whoViewedProfileCount": 0,
+        "printBioProfile": false,
+        "assistedMarriage": "x",
+        "latestBioTemplates": 0,
+        "chatsAccess": true
+      }
+    },
+    {
+      "id": 17,
+      "name": "Luxor Plan",
+      "price": 999,
+      "originalPrice": 2999,
+      "duration": 180,
+      "features": [
+        "Full Name & Full DOB Display",
+        "Send up to 1200 Interests / 6 Months (50 daily)",
+        "1 Profile Photo Allowed",
+        "Compatibility Score with 1:1 preference mapping",
+        "View up to 350 Verified Contact Numbers",
+        "Open Direct Real-time Chat Access",
+        "Search Bar & Filters Visibility",
+        "Advanced Filters (Nearby, Prime Only, NRI/Elite Profiles)",
+        "Astrology Matchmaking & Horoscope Details",
+        "Horoscope, Family details, Hobbies & Income visible",
+        "Block & Report Profile Actions Allowed"
+      ],
+      "featureConfig": {
+        "profilePicVerification": "Admin verified",
+        "contactViewLimit": 350,
+        "interestsTotal": 1200,
+        "dailyInterestLimit": 50,
+        "spotlight": "x",
+        "profilePicsAllowed": 1,
+        "whoViewedProfileCount": 0,
+        "interestReceivedRule": "count + view that contact {both profile should be premium then only they can contact view possible upto 350 contacts only}",
+        "printBioProfile": false,
+        "assistedMarriage": "x",
+        "latestBioTemplates": 0,
+        "chatsAccess": true
+      }
+    }
+  ]
 }
 ```
 
