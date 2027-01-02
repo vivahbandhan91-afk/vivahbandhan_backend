@@ -53,3 +53,52 @@ export const IMAGE_OR_PDF_UPLOAD_OPTIONS: MulterOptions = {
     callback(null, true);
   },
 };
+
+export const PDF_UPLOAD_OPTIONS: MulterOptions = {
+  limits: {
+    fileSize: MAX_FILE_SIZE_BYTES,
+  },
+  fileFilter: (_req, file, callback) => {
+    const mime = String(file?.mimetype || '').toLowerCase();
+    if (mime !== 'application/pdf') {
+      return callback(
+        new BadRequestException(
+          'Invalid file type. Only PDF files are allowed (max 5MB).',
+        ),
+        false,
+      );
+    }
+    callback(null, true);
+  },
+};
+
+const PDF_ONLY_FIELDS = new Set(['idDocument', 'idVerificationDocument', 'idFile']);
+
+export const VENDOR_MULTI_UPLOAD_OPTIONS: MulterOptions = {
+  limits: {
+    fileSize: MAX_FILE_SIZE_BYTES,
+  },
+  fileFilter: (_req, file, callback) => {
+    const mime = String(file?.mimetype || '').toLowerCase();
+    if (PDF_ONLY_FIELDS.has(file?.fieldname)) {
+      if (mime !== 'application/pdf') {
+        return callback(
+          new BadRequestException(
+            'Invalid document file type. Only PDF files are allowed (max 5MB).',
+          ),
+          false,
+        );
+      }
+      return callback(null, true);
+    }
+    if (!IMAGE_MIME_TYPES.has(mime)) {
+      return callback(
+        new BadRequestException(
+          'Invalid image file type. Only JPG, PNG, and WebP images are allowed (max 5MB).',
+        ),
+        false,
+      );
+    }
+    callback(null, true);
+  },
+};

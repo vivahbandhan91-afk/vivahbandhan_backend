@@ -56,8 +56,9 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Throttle } from '@nestjs/throttler';
 import {
-  IMAGE_OR_PDF_UPLOAD_OPTIONS,
   IMAGE_UPLOAD_OPTIONS,
+  PDF_UPLOAD_OPTIONS,
+  VENDOR_MULTI_UPLOAD_OPTIONS,
 } from '../../common/utils/file-upload.util';
 
 @ApiTags('Vendor Management & Auth API')
@@ -211,7 +212,7 @@ export class VendorController {
   @UseGuards(VendorJwtAuthGuard)
   @ApiBearerAuth('vendor-jwt')
   @Post(['id-document', 'idVerificationDocument', 'upload-id-document', 'uploadIdDocument'])
-  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
+  @UseInterceptors(FileInterceptor('file', PDF_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload / update logged-in vendor ID Verification Document' })
   @ApiBody({
@@ -354,7 +355,7 @@ export class VendorController {
         { name: 'galleryFiles', maxCount: 8 },
         { name: 'photos', maxCount: 8 },
       ],
-      IMAGE_OR_PDF_UPLOAD_OPTIONS,
+      VENDOR_MULTI_UPLOAD_OPTIONS,
     ),
   )
   @ApiConsumes('multipart/form-data', 'application/json')
@@ -426,7 +427,7 @@ export class VendorController {
   @ApiBearerAuth('admin-jwt')
   @ApiBearerAuth('vendor-jwt')
   @Post(['id-document/:vendorId', 'idVerificationDocument/:vendorId', 'upload-id-document/:vendorId'])
-  @UseInterceptors(FileInterceptor('file', IMAGE_UPLOAD_OPTIONS))
+  @UseInterceptors(FileInterceptor('file', PDF_UPLOAD_OPTIONS))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload / update vendor ID verification document by vendorId (Admin & Vendor)' })
   @ApiBody({
@@ -468,7 +469,7 @@ export class VendorController {
         { name: 'galleryFiles', maxCount: 8 },
         { name: 'photos', maxCount: 8 },
       ],
-      IMAGE_OR_PDF_UPLOAD_OPTIONS,
+      VENDOR_MULTI_UPLOAD_OPTIONS,
     ),
   )
   @ApiConsumes('multipart/form-data', 'application/json')
