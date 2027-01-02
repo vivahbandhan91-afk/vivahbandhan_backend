@@ -19,6 +19,7 @@ import { Throttle } from '@nestjs/throttler';
 import { AdminService } from './admin.service';
 import { AdminLoginDto } from './dto/admin-login.dto';
 import { CreateAdminDto } from './dto/create-admin.dto';
+import { UpdateAdminDto } from './dto/update-admin.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { RestorePasswordDto } from './dto/restore-password.dto';
@@ -61,6 +62,38 @@ export class AdminController {
   @ApiResponse({ status: 200, description: 'Admin profile returned' })
   getProfile(@CurrentAdmin() admin: Admin) {
     return this.adminService.getProfile(admin.id);
+  }
+
+  @UseGuards(AdminJwtAuthGuard)
+  @ApiBearerAuth('admin-jwt')
+  @Patch(['auth/profile', 'update'])
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Update current authenticated admin profile (name, email)' })
+  @ApiResponse({ status: 200, description: 'Admin profile updated successfully' })
+  updateProfile(
+    @CurrentAdmin('id') adminId: string,
+    @Body() dto: UpdateAdminDto,
+  ) {
+    return this.adminService.updateAdmin(adminId, {
+      name: dto.name,
+      email: dto.email,
+    });
+  }
+
+  @UseGuards(AdminJwtAuthGuard)
+  @ApiBearerAuth('admin-jwt')
+  @Put(['auth/profile', 'update'])
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Update current authenticated admin profile (PUT alias)' })
+  @ApiResponse({ status: 200, description: 'Admin profile updated successfully' })
+  putUpdateProfile(
+    @CurrentAdmin('id') adminId: string,
+    @Body() dto: UpdateAdminDto,
+  ) {
+    return this.adminService.updateAdmin(adminId, {
+      name: dto.name,
+      email: dto.email,
+    });
   }
 
   @UseGuards(AdminJwtAuthGuard)

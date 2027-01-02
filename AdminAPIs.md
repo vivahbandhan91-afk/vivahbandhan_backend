@@ -87,7 +87,35 @@
 
 ---
 
-### 1.4 Change Admin Password
+### 1.4 Update Current Admin Profile
+- **METHOD:** `PATCH` *(also `PUT`, or `/api/admin/update`)*
+- **LINK:** `/api/admin/auth/profile`
+- **AUTHORIZATION:** **Required** (`Authorization: Bearer <admin_jwt_token>`)
+- **REQUEST BODY:**
+```json
+{
+  "name": "Super Admin",
+  "email": "admin@vivahbandhan.com"
+}
+```
+- **SUCCESS RESPONSE (`200 OK`):**
+```json
+{
+  "success": true,
+  "message": "Operation successful",
+  "data": {
+    "id": "ADM-100001",
+    "name": "Super Admin",
+    "email": "admin@vivahbandhan.com",
+    "role": "SUPER_ADMIN",
+    "isActive": true
+  }
+}
+```
+
+---
+
+### 1.5 Change Admin Password
 - **METHOD:** `PATCH` *(also `POST` / `PUT`)*
 - **LINK:** `/api/admin/auth/change-password`
 - **AUTHORIZATION:** **Required** (`Authorization: Bearer <admin_jwt_token>`)

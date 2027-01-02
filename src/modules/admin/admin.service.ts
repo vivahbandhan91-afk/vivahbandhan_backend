@@ -289,8 +289,6 @@ export class AdminService implements OnApplicationBootstrap {
       throw new NotFoundException('Admin with this email address not found');
     }
 
-    await this.enforceAdminOtpRateLimit(`admin:restore:${admin.email}`);
-
     if (!admin.isActive) {
       throw new BadRequestException('Admin account has been deactivated');
     }
